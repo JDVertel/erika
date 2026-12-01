@@ -1,0 +1,33 @@
+CODIGO	NOMBRE
+890211	Consulta de primera vez por fisioterapia
+890311	Consulta de control o de seguimiento por fisioterapia
+890411	Interconsulta por fisioterapia
+890611	Cuidado (manejo) intrahospitalario por fisioterapia
+931000	Terapia fisica integral SOD
+931100	Ejercicios asistidos SOD
+931200	Otros ejercicios activos musculoesqueleticos SOD
+931300	Ejercicios resistidos SOD
+931400	Entrenamiento en movimientos funcionales SOD
+931500	Movilizacion de columna SOD
+931600	Movilizacion de otras articulaciones SOD
+931700	Otros ejercicios pasivos musculoesqueleticos SOD
+931800	Ejercicios respiratorios SOD
+931900	Otros ejercicios terapeuticos SOD
+932100	Traccion manual y mecanica SOD
+932200	Entrenamiento de la marcha y movilidad SOD
+932400	Entrenamiento para el uso de protesis u ortesis SOD
+933100	Ejercicio asistido en piscina SOD
+933200	Tratamiento en tanque de Hubbard SOD
+933300	Otra hidroterapia SOD
+933400	Diatermia SOD
+933500	Otra terapia termica SOD
+933600	Reentrenamiento cardiaco SOD
+933700	Entrenamiento prenatal SOD
+933800	Terapia fisica combinada sin mencion especifica de los componentes SOD
+933900	Otra terapia fisica SOD
+935100	Aplicacion de vendaje enyesado SOD
+935300	Aplicacion de otro vendaje SOD
+935400	Aplicacion de ferula SOD
+937000	Terapia de rehabilitacion pulmonar SOD
+938300	Terapia ocupacional integral SOD
+939400	Medicacion respiratoria administrada por nebulizacion SOD

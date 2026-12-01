@@ -1,5 +1,12 @@
 {
-  "dependencies": {
-    "vue-upload-multiple-image": "^1.1.6"
+  "name": "fisioapp",
+  "private": true,
+  "scripts": {
+    "dev": "node dev.js",
+    "start": "node dev.js",
+    "dev:api": "npm run dev --prefix api",
+    "dev:front": "npm run dev --prefix front",
+    "build": "npm run build --prefix front",
+    "init:db": "npm run init --prefix api"
   }
 }

@@ -1,0 +1,15 @@
+CODIGO	NOMBRE
+19935722-01	Gel conductor para ultrasonido y electroterapia
+20045618-01	Diclofenaco dietilamonio 1.16% Gel topico
+19984312-02	Piroxicam 0.5% Gel topico
+20012450-01	Naproxeno 10% Gel topico
+19956789-01	Ketoprofeno 2.5% Gel topico
+20089123-03	Salicilato de metilo + Mentol + Alcanfor Unguento topico
+19943210-01	Lidocaina 5% Parche transdermico
+20034567-02	Cloruro de sodio 0.9% Solucion para nebulizacion (ampolla)
+19978901-01	Salbutamol 5 mg/mL Solucion para nebulizacion
+19991234-02	Bromuro de ipratropio 0.25 mg/mL Solucion para nebulizacion
+20056712-01	Budesonida 0.5 mg/mL Suspension para nebulizacion
+20023489-01	Cloruro de etilo Aerosol topico (crioterapia)
+19965432-01	Alcohol antiseptico 70% Solucion topica
+20071234-01	Clorhexidina digluconato 2% Solucion topica

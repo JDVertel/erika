@@ -1,0 +1,103 @@
+@property --icon-start {
+    syntax: "*";
+    inherits: false;
+}
+
+:root {
+    --icon-hc-consulta: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'%23000'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M9%203h6l1%203H8z'%2F%3E%3Crect%20x%3D'6'%20y%3D'5'%20width%3D'12'%20height%3D'16'%20rx%3D'2'%2F%3E%3Cpath%20d%3D'M9%2011h6M9%2015h4'%2F%3E%3C%2Fsvg%3E");
+    --icon-hc-observacion: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'%23000'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M2%2012s4-6%2010-6%2010%206%2010%206-4%206-10%206S2%2012%202%2012z'%2F%3E%3Ccircle%20cx%3D'12'%20cy%3D'12'%20r%3D'2.5'%2F%3E%3C%2Fsvg%3E");
+    --icon-hc-estatica: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'%23000'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Ccircle%20cx%3D'12'%20cy%3D'5'%20r%3D'2'%2F%3E%3Cpath%20d%3D'M12%207v6M8.5%2010.5h7M12%2013l-2.2%207M12%2013l2.2%207'%2F%3E%3C%2Fsvg%3E");
+    --icon-hc-postural: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'%23000'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M8%203h8M12%203v18M8%2021h8M6%208h12M6%2012h12M6%2016h12'%2F%3E%3C%2Fsvg%3E");
+    --icon-hc-dinamica: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'%23000'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Ccircle%20cx%3D'14'%20cy%3D'4.5'%20r%3D'2'%2F%3E%3Cpath%20d%3D'M8%2021l2.2-6%202.3%202%202.5-4%203%208M11.5%2011.5l-3.2%201.5M13%209l3%202-2.5%202.5-4-2'%2F%3E%3C%2Fsvg%3E");
+    --icon-hc-dolor: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'%23000'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M10%2014.5a2%202%200%201%200%204%200V6a2%202%200%201%200-4%200z'%2F%3E%3Cpath%20d%3D'M12%206v5'%2F%3E%3C%2Fsvg%3E");
+    --icon-hc-imagenes: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'%23000'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Crect%20x%3D'3'%20y%3D'5'%20width%3D'18'%20height%3D'14'%20rx%3D'2'%2F%3E%3Ccircle%20cx%3D'8.5'%20cy%3D'9.5'%20r%3D'1.3'%2F%3E%3Cpath%20d%3D'M3%2016l5-4%204%203%203-2%206%205'%2F%3E%3C%2Fsvg%3E");
+    --icon-hc-fisica: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'%23000'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M3%2012h4l2.2-4%203.2%208%202.2-4H21'%2F%3E%3C%2Fsvg%3E");
+    --icon-hc-muscular: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'%23000'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M7%2018c.4-5%202.2-8%205-8s4.6%203%205%208'%2F%3E%3Cpath%20d%3D'M9%2010c.6-3%205.4-3%206%200'%2F%3E%3Ccircle%20cx%3D'12'%20cy%3D'5'%20r%3D'1.6'%2F%3E%3C%2Fsvg%3E");
+    --icon-hc-analisis: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'%23000'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Ccircle%20cx%3D'10.5'%20cy%3D'10.5'%20r%3D'6'%2F%3E%3Cpath%20d%3D'M15%2015l5%205'%2F%3E%3C%2Fsvg%3E");
+    --icon-hc-diagnostico: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'%23000'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Ccircle%20cx%3D'12'%20cy%3D'12'%20r%3D'8'%2F%3E%3Cpath%20d%3D'M12%208v8M8%2012h8'%2F%3E%3C%2Fsvg%3E");
+    --icon-hc-tratamiento: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'%23000'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M4%2012h3.2l2-3.2%203.2%206.4%202-3.2H20'%2F%3E%3C%2Fsvg%3E");
+    --icon-hc-orden: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'%23000'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Crect%20x%3D'6'%20y%3D'3'%20width%3D'12'%20height%3D'18'%20rx%3D'2'%2F%3E%3Cpath%20d%3D'M12%208v6M9%2011h6'%2F%3E%3C%2Fsvg%3E");
+}
+
+.hc-seccion-consulta { --icon-start: var(--icon-hc-consulta); }
+.hc-seccion-observacion { --icon-start: var(--icon-hc-observacion); }
+.hc-seccion-estatica { --icon-start: var(--icon-hc-estatica); }
+.hc-seccion-postural { --icon-start: var(--icon-hc-postural); }
+.hc-seccion-dinamica { --icon-start: var(--icon-hc-dinamica); }
+.hc-seccion-dolor { --icon-start: var(--icon-hc-dolor); }
+.hc-seccion-imagenes { --icon-start: var(--icon-hc-imagenes); }
+.hc-seccion-fisica { --icon-start: var(--icon-hc-fisica); }
+.hc-seccion-muscular { --icon-start: var(--icon-hc-muscular); }
+.hc-seccion-analisis { --icon-start: var(--icon-hc-analisis); }
+.hc-seccion-diagnostico { --icon-start: var(--icon-hc-diagnostico); }
+.hc-seccion-tratamiento { --icon-start: var(--icon-hc-tratamiento); }
+.hc-seccion-orden { --icon-start: var(--icon-hc-orden); }
+
+.hc-modulo h2.hc-seccion {
+    display: flex;
+    align-items: center;
+}
+
+@container style(--icon-start) {
+    .hc-seccion::before {
+        --icon-start: inherit;
+        content: "" / "";
+        display: inline-block;
+        inline-size: 1.15em;
+        block-size: 1.15em;
+        background-color: currentColor;
+        mask: var(--icon-start) no-repeat center / contain;
+        flex: none;
+        pointer-events: none;
+        forced-color-adjust: none;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+
+    .hc-seccion:not(:empty)::before {
+        margin-inline-end: 0.45em;
+    }
+}
+
+.hc-seccion::before {
+    --icon-start: inherit;
+    content: "" / "";
+    display: inline-block;
+    inline-size: 1.15em;
+    block-size: 1.15em;
+    background-color: currentColor;
+    mask: var(--icon-start) no-repeat center / contain;
+    vertical-align: calc(0.5cap - 1.15em / 2 - 0.02em);
+    flex: none;
+    pointer-events: none;
+    forced-color-adjust: none;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+}
+
+.hc-seccion:not(:empty)::before {
+    margin-inline-end: 0.45em;
+}
+
+@keyframes webkit-301609 {}
+
+@supports ((-webkit-nbsp-mode: normal) or (-webkit-touch-callout: none) or (font: -apple-system-body)) and (content-visibility: auto) {
+    @property --icon-start {
+        syntax: "*";
+        inherits: true;
+    }
+
+    @layer webkit-301609-fix {
+        .hc-seccion::before {
+            animation: webkit-301609 0s;
+        }
+    }
+
+    @layer webkit-325900-fix {
+        @container style(--icon-start) {
+            .hc-seccion * {
+                --icon-start: initial;
+            }
+        }
+    }
+}

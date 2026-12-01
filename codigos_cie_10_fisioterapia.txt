@@ -1,0 +1,49 @@
+CODIGO	NOMBRE
+Z50.1	Otras terapias fisicas
+Z50.5	Terapia del lenguaje
+Z50.8	Atencion que implica el uso de otros procedimientos de rehabilitacion
+Z50.9	Atencion que implica el uso de procedimiento de rehabilitacion, no especificado
+Z47.8	Otros cuidados especificados posteriores a la ortopedia
+Z47.9	Cuidado posterior a la ortopedia, no especificado
+Z54.0	Convalecencia consecutiva a cirugia
+M54.5	Lumbago no especificado
+M54.4	Lumbago con ciatica
+M54.2	Cervicalgia
+M54.6	Dolor en la columna dorsal
+M51.1	Trastornos de disco lumbar y otros, con radiculopatia
+M50.1	Trastorno de disco cervical con radiculopatia
+M41.9	Escoliosis, no especificada
+M25.5	Dolor en articulacion
+M75.1	Sindrome del manguito rotador
+M75.0	Capsulitis adhesiva del hombro
+M75.4	Sindrome de pinzamiento del hombro
+M77.1	Epicondilitis lateral
+M77.0	Epicondilitis medial
+M72.2	Fascitis plantar
+M79.1	Mialgia
+M79.7	Fibromialgia
+M62.4	Contractura muscular
+M62.8	Otros trastornos especificados de los musculos
+M17.9	Gonartrosis, no especificada
+M16.9	Coxartrosis, no especificada
+M19.9	Artrosis, no especificada
+S93.4	Esguinces y torceduras del tobillo
+S83.6	Esguinces y torceduras de otras partes y las no especificadas de la rodilla
+S83.5	Esguinces y torceduras que comprometen el ligamento cruzado de la rodilla
+S43.4	Esguinces y torceduras de la articulacion del hombro
+S13.4	Esguinces y torceduras de la columna cervical
+T93.2	Secuelas de otras fracturas del miembro inferior
+T92.1	Secuelas de fractura del brazo
+G81.9	Hemiplejia, no especificada
+G82.2	Paraplejia, no especificada
+G80.9	Paralisis cerebral infantil, sin otra especificacion
+G20	Enfermedad de Parkinson
+G56.0	Sindrome del tunel carpiano
+G51.0	Paralisis de Bell
+I69.3	Secuelas de infarto cerebral
+R26.8	Otras anormalidades de la marcha y de la movilidad y las no especificadas
+R26.2	Dificultad para caminar, no clasificada en otra parte
+J44.9	Enfermedad pulmonar obstructiva cronica, no especificada
+J18.9	Neumonia, no especificada
+J98.1	Colapso pulmonar
+Z50.0	Rehabilitacion cardiaca
