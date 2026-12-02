@@ -1,4 +1,5 @@
 <script>
+import { camposHc } from "@/hc/camposHc";
 import {
   evaluacion_muscular,
   sistema_muscular,
@@ -11,6 +12,7 @@ import {
 } from "./../../backend/rutinas.js";
 import { mapActions, mapGetters, mapState } from "vuex";
 export default {
+    mixins: [camposHc],
   data: () => ({
     data_smuscular: sistema_muscular,
     data_emuscular: evaluacion_muscular,

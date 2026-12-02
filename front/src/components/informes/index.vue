@@ -57,7 +57,8 @@ function esArticulo(linea) {
 function etiquetaCategoria(categoria) {
   if (categoria === "producto") return "Artículo";
   if (categoria === "clase") return "Clase";
-  if (categoria === "servicio" || categoria === "terapia" || categoria === "consulta") return "Consulta";
+  if (categoria === "servicio" || categoria === "consulta") return "Consulta";
+  if (categoria === "fisioterapia" || categoria === "terapia") return "Fisioterapia";
   return categoria || "Sin categoría";
 }
 

@@ -1,4 +1,5 @@
 <script>
+import { camposHc } from "@/hc/camposHc";
 import {
     mapActions,
     mapGetters,
@@ -6,6 +7,7 @@ import {
 } from "vuex";
 
 export default {
+    mixins: [camposHc],
     data() {
         return {
             /*  */

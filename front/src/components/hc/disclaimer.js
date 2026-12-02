@@ -10,11 +10,17 @@ function limpio(valor) {
 }
 
 export function textoDisclaimer(valor) {
-  const origen = valor && typeof valor === "object" ? valor : {};
-  return {
-    titulo: limpio(origen.titulo) || DISCLAIMER_BASE.titulo,
-    queEs: limpio(origen.queEs) || DISCLAIMER_BASE.queEs,
-    importancia: limpio(origen.importancia) || DISCLAIMER_BASE.importancia,
-    uso: limpio(origen.uso) || DISCLAIMER_BASE.uso,
-  };
+  if (typeof valor === "string") {
+    return limpio(valor);
+  }
+  if (valor && typeof valor === "object") {
+    if (typeof valor.texto === "string") {
+      return limpio(valor.texto);
+    }
+    const partes = [valor.titulo, valor.queEs, valor.importancia, valor.uso].map(limpio).filter(Boolean);
+    if (partes.length) {
+      return partes.join("\n\n");
+    }
+  }
+  return [DISCLAIMER_BASE.titulo, DISCLAIMER_BASE.queEs, DISCLAIMER_BASE.importancia, DISCLAIMER_BASE.uso].join("\n\n");
 }

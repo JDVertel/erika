@@ -1,4 +1,5 @@
 <script>
+import { camposHc } from "@/hc/camposHc";
 import { mapActions, mapGetters, mapState } from "vuex";
 
 import { Antecedentes } from "@/data/catalogos.js";
@@ -6,6 +7,7 @@ import { Antecedentes } from "@/data/catalogos.js";
 import { BuscarAntDetallesNombreEnf } from "./../../backend/rutinas.js";
 
 export default {
+    mixins: [camposHc],
   data: () => ({
     dataBD: Antecedentes,
     datas: "",

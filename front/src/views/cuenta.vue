@@ -1,6 +1,6 @@
 <script>
 import axios from "axios";
-import { apiBaseUrl, authHeaders, changeOwnPassword, changeOwnPhoto, uploadImage } from "@/api/session";
+import { apiBaseUrl, authHeaders, changeOwnPassword, changeOwnPhoto, clearAuthSession, replaceCachedUser, uploadImage } from "@/api/session";
 import { getCachedUserProfile } from "@/security/accessControl";
 
 const ROLES = {
@@ -25,6 +25,7 @@ export default {
       claveError: "",
       claveMensaje: "",
       mostrarClaves: false,
+      perfilListo: false,
       camposInvalidos: {},
       firmaAviso: "",
       firmaError: "",
@@ -42,7 +43,10 @@ export default {
     },
     nombre() {
       const completo = [this.perfil?.nombre, this.perfil?.apellido].filter(Boolean).join(" ").trim();
-      return completo || this.perfil?.email || "Usuario";
+      return completo || this.usuario || "Usuario";
+    },
+    usuario() {
+      return this.perfil?.email || "";
     },
     rol() {
       return ROLES[this.perfil?.rol] || this.perfil?.rol || "Sin rol";
@@ -51,10 +55,23 @@ export default {
       return (this.nombre || "U").slice(0, 1).toUpperCase();
     },
     debeCambiarClave() {
-      return Boolean(this.perfil?.debeCambiarClave);
+      const valor = this.perfil?.debeCambiarClave;
+      return valor === true || valor === 1 || valor === "1";
+    },
+    reglasClave() {
+      const clave = this.claveNueva;
+      return [
+        { id: "largo", texto: "Mínimo 6 caracteres", ok: clave.length >= 6 },
+        { id: "letra", texto: "Al menos una letra", ok: /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/.test(clave) },
+        { id: "numero", texto: "Al menos un número", ok: /\d/.test(clave) },
+      ];
+    },
+    clavesCoinciden() {
+      return this.reglasClave.every((regla) => regla.ok) && this.claveNueva === this.claveConfirmacion;
     },
   },
-  mounted() {
+  async mounted() {
+    await this.cargarUsuario();
     this.cargarFirma();
     if (window.CSS?.supports?.("selector(:user-invalid)")) {
       return;
@@ -67,17 +84,34 @@ export default {
     this.$el.removeEventListener("invalid", this.marcarRespaldo, true);
   },
   methods: {
+    async cargarUsuario() {
+      try {
+        const { data } = await axios.get(`${apiBaseUrl}/api/auth/me`, { headers: authHeaders() });
+        replaceCachedUser(data);
+        this.publicarPerfil(data);
+      } catch (error) {
+        this.perfil = getCachedUserProfile();
+      } finally {
+        this.perfilListo = true;
+      }
+    },
+    salirAlLogin() {
+      clearAuthSession();
+      window.dispatchEvent(new Event("fisio-perfil"));
+      this.$router.push({ name: "login" });
+    },
     publicarPerfil(perfil) {
       this.perfil = perfil;
       window.dispatchEvent(new Event("fisio-perfil"));
     },
-    sincronizarClaves() {
+    sincronizarClaves(forzar) {
       const confirma = this.$refs.claveConfirmacion;
       if (!confirma) {
         return;
       }
-      const distinto = this.claveNueva && this.claveConfirmacion && this.claveNueva !== this.claveConfirmacion;
-      confirma.setCustomValidity(distinto ? "Las contraseñas no coinciden. Escríbelas iguales." : "");
+      const distinto = this.claveConfirmacion.length > 0 && this.claveNueva !== this.claveConfirmacion;
+      const yaInteractuo = forzar || confirma.matches(":user-invalid") || confirma.classList.contains("user-invalid-fallback");
+      confirma.setCustomValidity(distinto && yaInteractuo ? "La repetición no coincide con la contraseña nueva." : "");
     },
     actualizarCampo(evento) {
       this.sincronizarClaves();
@@ -121,7 +155,7 @@ export default {
       }
     },
     async guardarClave() {
-      this.sincronizarClaves();
+      this.sincronizarClaves(true);
       const formulario = this.$refs.claveForm;
       if (formulario && !formulario.checkValidity()) {
         formulario.reportValidity();
@@ -130,18 +164,29 @@ export default {
         if (primero) {
           this.actualizarCampo({ target: primero });
         }
+        this.claveError = primero?.validationMessage || "Revisa la contraseña nueva y su repetición.";
         return;
       }
+      this.claveError = "";
       this.claveGuardando = true;
       this.claveError = "";
       this.claveMensaje = "";
       try {
         const user = await changeOwnPassword(this.claveActual, this.claveNueva, this.claveConfirmacion);
         this.publicarPerfil(user);
+        this.claveMensaje = "Contraseña actualizada.";
+        this.camposInvalidos = {};
         this.claveActual = "";
         this.claveNueva = "";
         this.claveConfirmacion = "";
-        this.claveMensaje = "Contraseña actualizada.";
+        await this.$nextTick();
+        this.$refs.claveConfirmacion?.setCustomValidity("");
+        this.$refs.claveForm?.querySelectorAll("input").forEach((campo) => {
+          campo.setCustomValidity("");
+          campo.classList.remove("user-invalid-fallback");
+          campo.setAttribute("aria-invalid", "false");
+        });
+        this.$refs.claveForm?.reset();
       } catch (error) {
         this.claveError = error?.response?.data?.error || "No se pudo cambiar la contraseña.";
       } finally {
@@ -340,6 +385,8 @@ export default {
     <header class="cuenta-cabecera">
       <p class="cuenta-kicker">{{ rol }}</p>
       <h1>Tu cuenta</h1>
+      <button v-if="debeCambiarClave" type="button" class="btn btn-sm btn-outline-secondary" @click="salirAlLogin">Salir y volver al login</button>
+      <p v-if="usuario" class="cuenta-usuario">{{ usuario }}</p>
     </header>
 
     <p v-if="debeCambiarClave" id="cuenta-aviso" class="cuenta-aviso">
@@ -347,12 +394,13 @@ export default {
     </p>
 
     <div class="cuenta-rejilla">
-      <form class="cuenta-tarjeta cuenta-perfil" @submit.prevent="guardarFoto">
+      <form v-if="!debeCambiarClave" class="cuenta-tarjeta cuenta-perfil" @submit.prevent="guardarFoto">
         <div class="cuenta-media">
           <div class="cuenta-media-vista">
             <img v-if="perfil?.foto" class="cuenta-foto" :src="perfil.foto" :alt="`Foto de ${nombre}`" />
             <span v-else class="cuenta-foto cuenta-foto-letra" aria-hidden="true">{{ inicial }}</span>
             <p class="cuenta-nombre">{{ nombre }}</p>
+            <p v-if="usuario" class="cuenta-usuario">{{ usuario }}</p>
           </div>
           <div class="cuenta-media-controles">
             <div class="cuenta-campo">
@@ -378,10 +426,10 @@ export default {
         <p v-if="fotoMensaje" class="alert alert-success">{{ fotoMensaje }}</p>
       </form>
 
-      <form ref="claveForm" class="cuenta-tarjeta" @submit.prevent="guardarClave">
-        <fieldset class="cuenta-claves">
-          <legend>Contraseña</legend>
-          <div class="cuenta-campo">
+      <form v-if="perfilListo" ref="claveForm" class="cuenta-tarjeta" autocomplete="off" @submit.prevent="guardarClave">
+        <fieldset class="cuenta-claves" :class="{ 'cuenta-claves-nueva': debeCambiarClave }">
+          <legend>{{ debeCambiarClave ? "Nueva contraseña" : "Contraseña" }}</legend>
+          <div v-if="!debeCambiarClave" class="cuenta-campo">
             <label class="form-label" for="clave-actual">Contraseña actual</label>
             <p id="clave-actual-ayuda" class="cuenta-ayuda">La que usas para entrar.</p>
             <input
@@ -395,7 +443,6 @@ export default {
               required
               aria-invalid="false"
               :aria-describedby="descrito('clave-actual', 'clave-actual-ayuda', 'clave-actual-error')"
-              :autofocus="debeCambiarClave || undefined"
               @blur="actualizarCampo"
               @input="actualizarCampo"
               @invalid="actualizarCampo"
@@ -404,7 +451,12 @@ export default {
           </div>
           <div class="cuenta-campo">
             <label class="form-label" for="clave-nueva">Contraseña nueva</label>
-            <p id="clave-nueva-ayuda" class="cuenta-ayuda">Mínimo 6 caracteres.</p>
+            <ul id="clave-reglas" class="cuenta-reglas">
+              <li v-for="regla in reglasClave" :key="regla.id" :class="{ 'cuenta-regla-ok': regla.ok }">
+                <span aria-hidden="true">{{ regla.ok ? "✓" : "○" }}</span>
+                {{ regla.texto }}
+              </li>
+            </ul>
             <input
               id="clave-nueva"
               v-model="claveNueva"
@@ -414,18 +466,20 @@ export default {
               autocomplete="new-password"
               enterkeyhint="next"
               minlength="6"
+              pattern="(?=.*\d)(?=.*[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]).{6,}"
               required
               aria-invalid="false"
-              :aria-describedby="descrito('clave-nueva', 'clave-nueva-ayuda', 'clave-nueva-error')"
+              :aria-describedby="descrito('clave-nueva', 'clave-reglas', 'clave-nueva-error')"
+              :autofocus="debeCambiarClave || undefined"
               @blur="actualizarCampo"
               @input="actualizarCampo"
               @invalid="actualizarCampo"
             />
-            <p id="clave-nueva-error" class="cuenta-error-campo">Usa al menos 6 caracteres.</p>
+            <p id="clave-nueva-error" class="cuenta-error-campo">Usa al menos 6 caracteres, una letra y un número.</p>
           </div>
           <div class="cuenta-campo">
             <label class="form-label" for="clave-confirmacion">Repite la contraseña nueva</label>
-            <p id="clave-confirmacion-ayuda" class="cuenta-ayuda">Debe coincidir con la nueva.</p>
+            <p id="clave-confirmacion-ayuda" class="cuenta-ayuda">Debe ser igual a la contraseña nueva.</p>
             <input
               id="clave-confirmacion"
               ref="claveConfirmacion"
@@ -435,15 +489,17 @@ export default {
               :type="mostrarClaves ? 'text' : 'password'"
               autocomplete="new-password"
               enterkeyhint="done"
-              minlength="6"
               required
               aria-invalid="false"
-              :aria-describedby="descrito('clave-confirmacion', 'clave-confirmacion-ayuda', 'clave-confirmacion-error')"
+              :aria-describedby="descrito('clave-confirmacion', clavesCoinciden ? 'clave-coincide' : 'clave-confirmacion-ayuda', 'clave-confirmacion-error')"
               @blur="actualizarCampo"
               @input="actualizarCampo"
               @invalid="actualizarCampo"
             />
-            <p id="clave-confirmacion-error" class="cuenta-error-campo">Escribe la misma contraseña nueva, con al menos 6 caracteres.</p>
+            <p id="clave-coincide" class="cuenta-coincide" role="status">
+              <span v-if="clavesCoinciden"><span aria-hidden="true">✓</span> Las dos contraseñas coinciden.</span>
+            </p>
+            <p id="clave-confirmacion-error" class="cuenta-error-campo">La repetición debe ser igual a la contraseña nueva.</p>
           </div>
         </fieldset>
         <p v-if="claveError" class="alert alert-danger" role="alert">{{ claveError }}</p>
@@ -454,7 +510,7 @@ export default {
         </div>
       </form>
 
-      <form v-if="esProfesional" class="cuenta-tarjeta cuenta-firma-panel" @submit.prevent="guardarFirma">
+      <form v-if="esProfesional && !debeCambiarClave" class="cuenta-tarjeta cuenta-firma-panel" @submit.prevent="guardarFirma">
         <fieldset>
           <legend>Firma</legend>
           <div class="cuenta-media">
@@ -535,12 +591,53 @@ export default {
   text-wrap: balance;
 }
 
+.cuenta-usuario {
+  margin: 0.15rem 0 0;
+  color: var(--color-texto, #1e2a26);
+  font-size: 0.8rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .cuenta-ayuda,
 .cuenta-aviso,
 .cuenta-error-campo {
   margin: 0;
   text-wrap: pretty;
   font-size: 0.75rem;
+}
+
+.cuenta-error-campo {
+  display: none;
+}
+
+.cuenta-reglas {
+  display: grid;
+  gap: 0.12rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #3d4a46;
+  font-size: 0.75rem;
+}
+
+.cuenta-regla-ok {
+  color: var(--color-primario);
+  font-weight: 700;
+}
+
+.cuenta-campo:has(:user-invalid) .cuenta-reglas li:not(.cuenta-regla-ok),
+.cuenta-campo:has(.user-invalid-fallback) .cuenta-reglas li:not(.cuenta-regla-ok) {
+  color: #9b1c1c;
+  font-weight: 700;
+}
+
+.cuenta-coincide {
+  min-block-size: 1.1rem;
+  margin: 0;
+  color: var(--color-primario);
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 
 .cuenta-aviso,
@@ -666,6 +763,10 @@ export default {
 
 .cuenta-claves {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.cuenta-claves-nueva {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .cuenta-claves legend {

@@ -79,7 +79,7 @@ router.post(
         body.paciente || "",
         body.numdoc || "",
         body.telpaciente || "",
-        body.estado || "reservada",
+        body.estado || "0",
         body.hora || "",
         body.id_agenda || null,
         body.tipo || "",

@@ -1,4 +1,5 @@
 <script>
+import { camposHc } from "@/hc/camposHc";
 import {
     mapActions, mapState
 } from "vuex";
@@ -9,6 +10,7 @@ import {
     BuscarIsnpDinamicaDetalleNombre
 } from "./../../backend/rutinas.js";
 export default {
+    mixins: [camposHc],
     data: () => ({
         data_evaluacion: "0",
         eval_select: "0",

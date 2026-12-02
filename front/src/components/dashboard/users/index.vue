@@ -1,6 +1,7 @@
 <script>
+import axios from "axios";
 import { mapActions, mapGetters, mapState } from "vuex";
-import { replaceCachedUser, uploadImage } from "@/api/session";
+import { apiBaseUrl, authHeaders, replaceCachedUser, uploadImage } from "@/api/session";
 import { getCachedUserProfile, MODULE_OPTIONS } from "@/security/accessControl";
 
 export default {
@@ -23,7 +24,9 @@ export default {
         num_documento: "",
         tipo_consulta: "",
         tarjeta_profesional: "",
+        tiposHc: [],
       },
+      tiposHc: [],
       moduleOptions: MODULE_OPTIONS,
       archivoFoto: null,
       previewFoto: "",
@@ -97,6 +100,7 @@ export default {
           num_documento: this.form.num_documento,
           tipo_consulta: this.form.tipo_consulta,
           tarjeta_profesional: this.form.tarjeta_profesional,
+          tiposHc: this.form.rol === "profesional" ? this.form.tiposHc : undefined,
         });
         if (!this.error) {
           this.resetForm();
@@ -117,6 +121,7 @@ export default {
         num_documento: this.form.num_documento,
         tipo_consulta: this.form.tipo_consulta,
         tarjeta_profesional: this.form.tarjeta_profesional,
+        tiposHc: this.form.rol === "profesional" ? this.form.tiposHc : undefined,
       });
 
       if (created?.temporaryPassword) {
@@ -145,6 +150,7 @@ export default {
       this.form.num_documento = user.num_documento || "";
       this.form.tipo_consulta = user.tipo_consulta || "";
       this.form.tarjeta_profesional = user.tarjeta_profesional || "";
+      this.form.tiposHc = Array.isArray(user.tiposHc) ? [...user.tiposHc] : [];
       this.clearUserMessages();
     },
 
@@ -202,10 +208,26 @@ export default {
         num_documento: "",
         tipo_consulta: "",
         tarjeta_profesional: "",
+        tiposHc: [],
       };
       this.archivoFoto = null;
       this.previewFoto = "";
       this.clearUserMessages();
+    },
+    alternarTipoHc(tipoId) {
+      if (this.form.tiposHc.includes(tipoId)) {
+        this.form.tiposHc = this.form.tiposHc.filter((item) => item !== tipoId);
+        return;
+      }
+      this.form.tiposHc = [...this.form.tiposHc, tipoId];
+    },
+    async cargarTiposHc() {
+      try {
+        const { data } = await axios.get(`${apiBaseUrl}/api/hc-tipos`, { headers: authHeaders() });
+        this.tiposHc = data.tipos || [];
+      } catch (error) {
+        this.tiposHc = [];
+      }
     },
     toggleModule(moduleKey) {
       if (this.form.modulosPermitidos.includes(moduleKey)) {
@@ -298,7 +320,7 @@ export default {
     },
   },
   async created() {
-    await this.loadUsers();
+    await Promise.all([this.loadUsers(), this.cargarTiposHc()]);
   },
   async mounted() {
     await this.cargarApoyos();
@@ -420,14 +442,29 @@ export default {
 
               <!-- Tipo de consulta -->
               <div class="col-half">
-                <label class="form-label">Tipo de profesional</label>
-                <select v-model="form.tipo_consulta" class="form-select form-select-sm">
+                <label class="form-label" for="usuario-tipo-profesional">Tipo de profesional</label>
+                <select id="usuario-tipo-profesional" v-model="form.tipo_consulta" class="form-select form-select-sm">
                   <option value="">-- Selecciona --</option>
                   <option value="fisioterapia">fisioterapia</option>
                   <option value="consulta">Consulta</option>
                   <option value="clases">Clase</option>
                 </select>
               </div>
+
+              <fieldset v-if="canPromoteUsers" class="col-full hc-usuario-tipos">
+                <legend>Historias clínicas que puede usar</legend>
+                <p v-if="!tiposHc.length">Crea los tipos en Configuración, panel HC Configuración.</p>
+                <div v-else class="modules-grid">
+                  <label v-for="tipo in tiposHc" :key="tipo.id" class="module-checkbox">
+                    <input
+                      type="checkbox"
+                      :checked="form.tiposHc.includes(tipo.id)"
+                      @change="alternarTipoHc(tipo.id)"
+                    />
+                    <span>{{ tipo.nombre }}</span>
+                  </label>
+                </div>
+              </fieldset>
             </template>
 
             <!-- Módulos -->
@@ -613,6 +650,32 @@ export default {
 
 .col-full {
   grid-column: span 2;
+}
+
+.hc-usuario-tipos {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0.45rem;
+  border: 1px solid #d8e7e1;
+  border-radius: 8px;
+}
+
+.hc-usuario-tipos legend {
+  float: none;
+  width: auto;
+  padding: 0 0.25rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.hc-usuario-tipos p {
+  margin: 0 0 0.35rem;
+}
+
+@media (pointer: coarse) {
+  .hc-usuario-tipos .module-checkbox {
+    min-block-size: 2.75rem;
+  }
 }
 
 .actions-row {
@@ -818,7 +881,7 @@ export default {
   margin-top: 4px;
 }
 
-@media (max-width: 767px) {
+@container pagina (inline-size < 40rem) {
   .users-admin-page {
     padding: 14px;
   }

@@ -34,6 +34,7 @@ export const PUBLIC_ROUTE_NAMES = [
   "login",
   "quienes_somos",
   "vitrina",
+  "reservasVirtuales",
 ];
 
 const PROFILE_CACHE_KEY = "fisio_user_profile";
@@ -80,6 +81,11 @@ export function setCachedUserProfile(profile) {
 
 export function getCachedUserProfile() {
   return normalizeProfile(safeParse(localStorage.getItem(PROFILE_CACHE_KEY)));
+}
+
+export function perfilDebeCambiarClave(profile) {
+  const valor = profile?.debeCambiarClave;
+  return valor === true || valor === 1 || valor === "1";
 }
 
 export function clearCachedUserProfile() {

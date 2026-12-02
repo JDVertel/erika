@@ -2,6 +2,8 @@
 import { mapActions, mapState } from "vuex";
 import moment from "moment";
 import localApi from "@/api/localApi";
+import { apariencia } from "@/theme";
+import logoBase from "@/assets/logo.png";
 
 export default {
   data: () => ({
@@ -84,19 +86,24 @@ export default {
     },
     agregarLinea() {
       this.avisoVenta = "";
-      if (!this.select_categ || !this.selec_prod || !(Number(this.cantFact) > 0)) {
-        this.avisoVenta = "Elige categoría, artículo y una cantidad mayor que cero.";
+      if (!this.select_categ || !this.selec_prod) {
+        this.avisoVenta = "Elige categoría y artículo.";
         return;
       }
-      if (this.select_categ === "producto") {
-        this.AddArticulo();
+      if (this.esPaquete) {
+        if (!this.selec_combo) {
+          this.avisoVenta = "Elige el paquete del servicio.";
+          return;
+        }
+        this.cantFact = 1;
+        this.AddServicio();
         return;
       }
-      if (!this.selec_combo) {
-        this.avisoVenta = "Elige el paquete del servicio.";
+      if (!(Number(this.cantFact) > 0)) {
+        this.avisoVenta = "Elige una cantidad mayor que cero.";
         return;
       }
-      this.AddServicio();
+      this.AddArticulo();
     },
     /* ----------------------------------------------------------------------------------------------------------- */
     async BTN_registar_Paciente() {
@@ -120,7 +127,33 @@ export default {
       await this.createEntradanewPaciente(this.paramsGuardarPaciente[0]);
       this.BTN_Buscar_paciente();
     },
+    existenciaRestante(producto) {
+      const stock = Number(producto?.cant);
+      const base = Number.isFinite(stock) ? Math.max(0, Math.floor(stock)) : 0;
+      const usado = this.DataFactura.reduce((suma, item) => {
+        if (item.categoria !== "producto") {
+          return suma;
+        }
+        const mismo = producto?.id
+          ? String(item.id_producto) === String(producto.id)
+          : item.nombre === producto?.nombre;
+        return mismo ? suma + Number(item.cant || 0) : suma;
+      }, 0);
+      return Math.max(0, base - usado);
+    },
     AddArticulo() {
+      const cantidad = Number(this.cantFact);
+      const disponible = this.existenciaRestante(this.selec_prod);
+      if (!Number.isInteger(cantidad) || cantidad < 1) {
+        this.avisoVenta = "La cantidad debe ser un número entero mayor que cero.";
+        return;
+      }
+      if (cantidad > disponible) {
+        this.avisoVenta = disponible > 0
+          ? `Puedes agregar hasta ${disponible} de ${this.selec_prod.nombre}.`
+          : `${this.selec_prod.nombre} está agotado.`;
+        return;
+      }
       let itemA = {
         idpac: this.idpaciente,
         idfact: this.idfactura,
@@ -162,8 +195,9 @@ export default {
     },
     clearCampos() {
       this.selec_prod = "";
-      this.select_categ = "";
       this.selec_combo = "";
+      this.combos = [];
+      this.selectcombo = [];
       this.cantFact = "";
     },
     eliminaritem(index) {
@@ -172,6 +206,13 @@ export default {
     },
 
     categSeleccionada(categoria) {
+      if (!categoria) {
+        this.filtro = [];
+        this.selec_prod = "";
+        this.selec_combo = "";
+        this.selectcombo = [];
+        return;
+      }
       const lista = this.StateInventario?.[0];
       this.filtro = (Array.isArray(lista) ? lista : []).filter(
         (producto) => producto.tipo === categoria
@@ -197,6 +238,13 @@ export default {
       }
     },
 
+    abrirNuevaFactura() {
+      this.$refs.facturaDialog?.showModal();
+    },
+    abrirFacturasHoy() {
+      this.ventasDiarias();
+      this.$refs.hoyDialog?.showModal();
+    },
     cancelar_cerrarmodal() {
       this.name1 = "";
       this.name2 = "";
@@ -243,6 +291,7 @@ export default {
         this.vaciarStorePaciente();
         this.Alerta_ok();
         this.vaciarformulario();
+        this.$refs.facturaDialog?.close();
         await this.ventasDiarias();
       } catch (error) {
         console.error("Error al crear el nuevo registro de factura:", error);
@@ -394,6 +443,34 @@ export default {
 
     ...mapState("vitrina", ["StateInventario", "StateFacturasDiarias"]),
 
+    logoVenta() {
+      return apariencia.logoMenu || logoBase;
+    },
+    esPaquete() {
+      return ["clase", "fisioterapia", "consulta"].includes(this.select_categ);
+    },
+    existenciaSeleccionada() {
+      if (this.select_categ !== "producto" || !this.selec_prod) {
+        return null;
+      }
+      return this.existenciaRestante(this.selec_prod);
+    },
+    claseDisponibles() {
+      const cantidad = this.existenciaSeleccionada;
+      if (cantidad === null) {
+        return "";
+      }
+      if (cantidad <= 2) {
+        return "disponibles-bajo";
+      }
+      if (cantidad <= 8) {
+        return "disponibles-medio";
+      }
+      return "disponibles-alto";
+    },
+    nombresDisponibles() {
+      return this.select_categ ? this.filtro : [];
+    },
     categoriasUnicas() {
       const lista = this.StateInventario?.[0];
       if (!Array.isArray(lista)) return [];
@@ -467,53 +544,66 @@ export default {
 
 <template>
   <div class="container mt-4">
-    <ul class="nav nav-tabs" id="myTab" role="tablist">
-      <li class="nav-item" role="presentation">
-        <button
-          class="nav-link active"
-          id="home-tab"
-          data-bs-toggle="tab"
-          data-bs-target="#home-tab-pane"
-          type="button"
-          role="tab"
-          aria-controls="home-tab-pane"
-          aria-selected="true"
-        >
-          <i class="bi bi-file-plus"></i> Registrar venta
-        </button>
-      </li>
-      <li class="nav-item" role="presentation">
-        <button
-          class="nav-link"
-          id="profile-tab"
-          data-bs-toggle="tab"
-          data-bs-target="#profile-tab-pane"
-          type="button"
-          role="tab"
-          aria-controls="profile-tab-pane"
-          aria-selected="false"
-          @click="ventasDiarias()"
-        >
-          <i class="bi bi-file-earmark-spreadsheet"></i> Facturas diarias
-        </button>
-      </li>
-    </ul>
-    <div class="tab-content" id="myTabContent">
-      <div
-        class="tab-pane fade show active"
-        id="home-tab-pane"
-        role="tabpanel"
-        aria-labelledby="home-tab"
-        tabindex="0"
-      >
-        <!--  -->
-
-        <div class="card venta-flujo">
+    <div class="venta-encabezado">
+      <h2 id="venta-dia-titulo">Facturas diarias</h2>
+      <div class="venta-acciones">
+        <button type="button" class="btn btn-primary btn-sm" @click="abrirNuevaFactura">+ Nueva factura</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" @click="abrirFacturasHoy">Facturas de hoy</button>
+      </div>
+    </div>
+    <p v-if="avisoHistorico" class="venta-aviso" role="status">{{ avisoHistorico }}</p>
+    <div class="venta-dashboard">
+          <article class="venta-tarjeta">
+            <p>Ventas de hoy</p>
+            <strong>{{ facturasDeHoy.length }}</strong>
+          </article>
+          <article class="venta-tarjeta">
+            <p>Total de hoy</p>
+            <strong>{{ pesos(totalHoy) }}</strong>
+          </article>
+          <article class="venta-tarjeta">
+            <p>Producto más vendido</p>
+            <strong>{{ productoMasVendido ? productoMasVendido.nombre : "Sin ventas" }}</strong>
+            <span v-if="productoMasVendido">{{ productoMasVendido.cant }} unidades</span>
+          </article>
+        </div>
+        <section class="venta-panel" aria-labelledby="venta-top-titulo">
+          <h3 id="venta-top-titulo">Más vendidos hoy</h3>
+          <p v-if="!productosDelDia.length">Hoy no hay artículos vendidos.</p>
+          <ul v-else class="venta-barras">
+            <li v-for="item in productosDelDia" :key="item.nombre">
+              <span>{{ item.nombre }}</span>
+              <span class="venta-pista" aria-hidden="true"><span class="venta-relleno" :style="{ '--porcentaje': item.porcentaje + '%' }"></span></span>
+              <span>{{ item.cant }} · {{ pesos(item.total) }}</span>
+            </li>
+          </ul>
+        </section>
+        <section class="venta-panel" aria-labelledby="venta-tendencia-titulo">
+          <h3 id="venta-tendencia-titulo">Tendencia de 7 días</h3>
+          <ul class="venta-barras">
+            <li v-for="dia in tendencia" :key="dia.fecha">
+              <span>{{ dia.etiqueta }}</span>
+              <span class="venta-pista" aria-hidden="true"><span class="venta-relleno" :style="{ '--porcentaje': dia.porcentaje + '%' }"></span></span>
+              <span>{{ pesos(dia.total) }}</span>
+            </li>
+          </ul>
+        </section>
+    <dialog ref="facturaDialog" class="venta-dialog" closedby="any" aria-labelledby="venta-factura-titulo">
+      <div class="venta-dialog-cabecera">
+        <h2 id="venta-factura-titulo">Nueva factura</h2>
+        <form method="dialog">
+          <button type="submit" class="btn btn-outline-secondary btn-sm">Cerrar</button>
+        </form>
+      </div>
+      <div class="card venta-flujo">
           <ol class="venta-pasos">
             <li :aria-current="DataFactura.length ? undefined : 'step'">Listado</li>
             <li :aria-current="DataFactura.length ? 'step' : undefined">Cliente</li>
           </ol>
           <section class="venta-panel" aria-labelledby="venta-listado-titulo">
+            <div class="venta-listado-cabecera">
+              <img class="venta-logo" :src="logoVenta" alt="Logo" />
+              <div class="venta-listado-controles">
             <h2 id="venta-listado-titulo">Listado</h2>
             <form class="venta-linea" aria-labelledby="venta-listado-titulo" @submit.prevent="agregarLinea">
               <div class="venta-campo">
@@ -525,27 +615,29 @@ export default {
               </div>
               <div class="venta-campo">
                 <label for="venta-nombre">Nombre</label>
-                <select id="venta-nombre" name="nombre" class="form-select form-select-sm" v-model="selec_prod" @change="FiltrarCombos(select_categ, selec_prod && selec_prod.nombre)">
-                  <option value="">Selecciona</option>
-                  <option v-for="(desc, index) in filtro" :key="desc.id || index" :value="{ id: desc.id, nombre: desc.nombre, precio: desc.precio, cant: desc.cant }">
-                    {{ desc.nombre }}<template v-if="select_categ === 'producto'"> · {{ desc.cant }} disponibles</template>
+                <select id="venta-nombre" name="nombre" class="form-select form-select-sm" v-model="selec_prod" :disabled="!select_categ" @change="FiltrarCombos(select_categ, selec_prod && selec_prod.nombre)">
+                  <option v-if="select_categ" value="">Selecciona</option>
+                  <option v-for="(desc, index) in nombresDisponibles" :key="desc.id || index" :value="{ id: desc.id, nombre: desc.nombre, precio: desc.precio, cant: desc.cant }">
+                    {{ desc.nombre }}
                   </option>
                 </select>
               </div>
-              <div class="venta-campo" v-if="select_categ === 'clase' || select_categ === 'terapia' || select_categ === 'consulta'">
+              <div class="venta-campo" v-if="esPaquete">
                 <label for="venta-paquete">Paquete</label>
                 <select id="venta-paquete" name="paquete" class="form-select form-select-sm" v-model="selec_combo">
                   <option value="">Selecciona</option>
                   <option v-for="(combo, index) in selectcombo" :key="index" :value="{ precio: combo.precio, cant: combo.cant }">({{ combo.cant }}) / ${{ combo.precio }}</option>
                 </select>
               </div>
-              <div class="venta-campo">
-                <label for="cantidadInput">Cantidad</label>
-                <input id="cantidadInput" name="cantidad" type="number" inputmode="numeric" min="1" step="1" enterkeyhint="done" class="form-control form-control-sm" v-model="cantFact" />
+              <div class="venta-campo" v-if="!esPaquete">
+                <label for="cantidadInput">Cantidad <span v-if="existenciaSeleccionada !== null" id="cantidad-disponibles" class="cantidad-disponibles" :class="claseDisponibles">({{ existenciaSeleccionada }} disponibles)</span></label>
+                <input id="cantidadInput" name="cantidad" type="number" inputmode="numeric" min="1" :max="existenciaSeleccionada === null ? undefined : existenciaSeleccionada" step="1" enterkeyhint="done" class="form-control form-control-sm" v-model="cantFact" :aria-describedby="existenciaSeleccionada === null ? undefined : 'cantidad-disponibles'" />
               </div>
-              <button type="submit" class="btn btn-primary btn-sm">Agregar</button>
+              <button type="submit" class="btn btn-primary btn-sm" :disabled="existenciaSeleccionada === 0">Agregar</button>
             </form>
-            <p v-if="avisoVenta && !DataFactura.length" class="venta-aviso" role="status">{{ avisoVenta }}</p>
+            <p v-if="avisoVenta" class="venta-aviso" role="alert">{{ avisoVenta }}</p>
+              </div>
+            </div>
             <div class="venta-marco venta-marco-lineas" tabindex="0" role="region" aria-labelledby="venta-lineas-caption">
               <table class="venta-tabla venta-lineas">
                 <caption id="venta-lineas-caption">Artículos del listado</caption>
@@ -598,7 +690,6 @@ export default {
                 <button type="submit" class="btn btn-primary btn-sm">Buscar</button>
               </form>
             </search>
-            <p v-if="avisoVenta && DataFactura.length" class="venta-aviso" role="status">{{ avisoVenta }}</p>
             <form v-if="Number(existepaciente) === 2" class="venta-crear" @submit.prevent="BTN_registar_Paciente">
               <h3 id="venta-resultado" ref="resultadoCliente" tabindex="-1">Cliente no encontrado</h3>
               <p>Regístralo para poder facturar el listado.</p>
@@ -627,46 +718,14 @@ export default {
             </div>
           </section>
         </div>
+    </dialog>
+    <dialog ref="hoyDialog" class="venta-dialog" closedby="any" aria-labelledby="venta-hoy-titulo">
+      <div class="venta-dialog-cabecera">
+        <h2 id="venta-hoy-titulo">Facturas de hoy</h2>
+        <form method="dialog">
+          <button type="submit" class="btn btn-outline-secondary btn-sm">Cerrar</button>
+        </form>
       </div>
-      <div class="tab-pane fade" id="profile-tab-pane" role="tabpanel" aria-labelledby="profile-tab" tabindex="0">
-        <h2 id="venta-dia-titulo">Facturas diarias</h2>
-        <p v-if="avisoHistorico" class="venta-aviso" role="status">{{ avisoHistorico }}</p>
-        <div class="venta-dashboard">
-          <article class="venta-tarjeta">
-            <p>Ventas de hoy</p>
-            <strong>{{ facturasDeHoy.length }}</strong>
-          </article>
-          <article class="venta-tarjeta">
-            <p>Total de hoy</p>
-            <strong>{{ pesos(totalHoy) }}</strong>
-          </article>
-          <article class="venta-tarjeta">
-            <p>Producto más vendido</p>
-            <strong>{{ productoMasVendido ? productoMasVendido.nombre : "Sin ventas" }}</strong>
-            <span v-if="productoMasVendido">{{ productoMasVendido.cant }} unidades</span>
-          </article>
-        </div>
-        <section class="venta-panel" aria-labelledby="venta-top-titulo">
-          <h3 id="venta-top-titulo">Más vendidos hoy</h3>
-          <p v-if="!productosDelDia.length">Hoy no hay artículos vendidos.</p>
-          <ul v-else class="venta-barras">
-            <li v-for="item in productosDelDia" :key="item.nombre">
-              <span>{{ item.nombre }}</span>
-              <span class="venta-pista" aria-hidden="true"><span class="venta-relleno" :style="{ '--porcentaje': item.porcentaje + '%' }"></span></span>
-              <span>{{ item.cant }} · {{ pesos(item.total) }}</span>
-            </li>
-          </ul>
-        </section>
-        <section class="venta-panel" aria-labelledby="venta-tendencia-titulo">
-          <h3 id="venta-tendencia-titulo">Tendencia de 7 días</h3>
-          <ul class="venta-barras">
-            <li v-for="dia in tendencia" :key="dia.fecha">
-              <span>{{ dia.etiqueta }}</span>
-              <span class="venta-pista" aria-hidden="true"><span class="venta-relleno" :style="{ '--porcentaje': dia.porcentaje + '%' }"></span></span>
-              <span>{{ pesos(dia.total) }}</span>
-            </li>
-          </ul>
-        </section>
         <div class="venta-marco venta-marco-dia" tabindex="0" role="region" aria-labelledby="venta-dia-caption">
           <table class="venta-tabla venta-dia">
             <caption id="venta-dia-caption">Facturas de hoy</caption>
@@ -695,14 +754,54 @@ export default {
             </tbody>
           </table>
         </div>
-      </div>
-    </div>
+    </dialog>
   </div>
 
   <!-- ---------------------------------------------------------------------------------------- -->
 </template>
 
 <style>
+.venta-encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-block-end: 0.8rem;
+}
+
+.venta-encabezado h2 {
+  margin: 0;
+}
+
+.venta-dialog {
+  inline-size: min(96vw, 76rem);
+  max-inline-size: calc(100vw - 1.5rem);
+  max-block-size: min(92dvh, 54rem);
+  margin: auto;
+  padding: 1rem 1.1rem 1.25rem;
+  border: 0;
+  border-radius: 0.8rem;
+  overflow: auto;
+}
+
+.venta-dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.venta-dialog-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-block-end: 0.6rem;
+}
+
+.venta-dialog-cabecera h2,
+.venta-dialog-cabecera form {
+  margin: 0;
+}
+
 .venta-flujo {
   container: venta / inline-size;
   padding: 0.8rem;
@@ -726,6 +825,36 @@ export default {
 
 .venta-panel {
   margin-block-end: 1rem;
+}
+
+.venta-listado-cabecera {
+  display: grid;
+  gap: 0.75rem;
+  align-items: center;
+  margin-block-end: 0.75rem;
+}
+
+.venta-logo {
+  justify-self: center;
+  inline-size: min(100%, 7rem);
+  block-size: auto;
+  max-block-size: 7rem;
+  object-fit: contain;
+}
+
+.venta-listado-controles {
+  min-inline-size: 0;
+}
+
+@container venta (min-inline-size: 40rem) {
+  .venta-listado-cabecera {
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .venta-logo {
+    justify-self: start;
+  }
 }
 
 .venta-panel h2,
@@ -791,7 +920,24 @@ export default {
   }
 }
 
-.venta-total,
+.cantidad-disponibles {
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.disponibles-bajo {
+  color: #9b1c1c;
+}
+
+.disponibles-medio {
+  color: #8a6400;
+}
+
+.disponibles-alto {
+  color: #1b6b57;
+}
+
 .venta-ayuda,
 .venta-aviso {
   margin: 0.4rem 0 0.8rem;
@@ -821,6 +967,7 @@ export default {
 
 .venta-marco-lineas {
   container: venta-lineas / inline-size;
+  inline-size: 100%;
 }
 
 .venta-marco-dia {

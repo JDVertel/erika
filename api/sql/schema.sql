@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS profesionales (
   telefono VARCHAR(40) NOT NULL DEFAULT '',
   estado VARCHAR(20) NOT NULL DEFAULT 'activo',
   firma MEDIUMTEXT NULL,
+  tipos_hc JSON NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -251,6 +252,13 @@ CREATE TABLE IF NOT EXISTS hc_secciones (
   KEY idx_hc_sec_pac (idpaciente)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS hc_tipos (
+  id VARCHAR(40) NOT NULL,
+  nombre VARCHAR(80) NOT NULL,
+  modulos JSON NOT NULL,
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS apariencia (
   id VARCHAR(64) NOT NULL,
   id_ips VARCHAR(64) NOT NULL,
@@ -260,8 +268,8 @@ CREATE TABLE IF NOT EXISTS apariencia (
   color_texto VARCHAR(20) NOT NULL DEFAULT '#1e2a26',
   color_titulo VARCHAR(20) NOT NULL DEFAULT '#1b6b57',
   fuente VARCHAR(180) NOT NULL DEFAULT 'Source Sans 3',
-  tamano VARCHAR(20) NOT NULL DEFAULT '16',
-  tamano_titulo VARCHAR(20) NOT NULL DEFAULT '28',
+  tamano VARCHAR(20) NOT NULL DEFAULT '15',
+  tamano_titulo VARCHAR(20) NOT NULL DEFAULT '22',
   logo_menu TEXT NULL,
   logo_login TEXT NULL,
   fondo_portada TEXT NULL,
@@ -269,7 +277,7 @@ CREATE TABLE IF NOT EXISTS apariencia (
   opacidad_velo VARCHAR(10) NOT NULL DEFAULT '40',
   color_titulo_portada VARCHAR(20) NOT NULL DEFAULT '#ffffff',
   color_menu VARCHAR(20) NOT NULL DEFAULT '#ffffff',
-  tamano_menu VARCHAR(20) NOT NULL DEFAULT '16',
+  tamano_menu VARCHAR(20) NOT NULL DEFAULT '14',
   degradado TEXT NULL,
   sombra_titulos TINYINT(1) NOT NULL DEFAULT 1,
   titulo_pestana VARCHAR(80) NOT NULL DEFAULT 'OrtoRehabVertel',
@@ -299,3 +307,10 @@ CREATE TABLE IF NOT EXISTS archivos (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (nombre)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Terapia y fisioterapia son el mismo servicio: se unifica en "fisioterapia".
+UPDATE vitrina SET tipo = 'fisioterapia' WHERE tipo = 'terapia';
+UPDATE facturas_detalle SET categoria = 'fisioterapia' WHERE categoria = 'terapia';
+UPDATE citas SET tipo = 'fisioterapia' WHERE tipo = 'terapia';
+UPDATE agendas SET clase = 'fisioterapia' WHERE clase = 'terapia';
+UPDATE citas SET estado = '0' WHERE estado = 'reservada';

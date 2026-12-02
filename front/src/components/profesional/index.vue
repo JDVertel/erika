@@ -192,8 +192,11 @@ export default {
       return this.citasProfesional.filter((cita) => String(cita.fecha || "").slice(0, 10) === this.fechaVista);
     },
     citasPendientes() {
+      // Pendiente es toda cita sin asistencia registrada ni cancelada
+      // (las reservas internas usan "0"; las antiguas virtuales, "reservada").
+      const cerradas = ["SI", "NO", "CANCELADA", "CANCELADO"];
       return this.citasDelDia
-        .filter((cita) => cita.estado == "0")
+        .filter((cita) => !cerradas.includes(String(cita.estado || "").trim().toUpperCase()))
         .slice()
         .sort((a, b) => String(a.hora || "").localeCompare(String(b.hora || ""), "es"));
     },
@@ -294,7 +297,8 @@ export default {
 
       <div v-if="isLoading" class="alert alert-info">Cargando citas...</div>
 
-      <table v-else class="table table-striped table-sm">
+      <div v-else class="table-shell" tabindex="0" role="region" aria-label="Citas pendientes del día">
+      <table class="table table-striped table-sm" style="--tabla-c1: 'Hora'; --tabla-c2: 'Paciente'; --tabla-c3: 'Celular'; --tabla-c4: 'Asistencia'">
         <thead class="table-dark">
           <tr>
             <th scope="col">Hora</th>
@@ -345,6 +349,7 @@ export default {
           </tr>
         </tbody>
       </table>
+      </div>
 
       <p class="d-inline-flex gap-1">
         <a
@@ -361,7 +366,7 @@ export default {
       <div class="collapse" id="collapseExample">
         <div class="card card-body">
           <div class="table-shell" tabindex="0" role="region" aria-labelledby="historial-dia-titulo">
-            <table class="table table-striped table-sm">
+            <table class="table table-striped table-sm" style="--tabla-c1: 'Hora'; --tabla-c2: 'Paciente'; --tabla-c3: 'Celular'; --tabla-c4: 'Asistencia'">
               <caption id="historial-dia-titulo">Asistencias e inasistencias del {{ fechaVistaTexto }}</caption>
               <thead>
                 <tr>
@@ -389,26 +394,20 @@ export default {
       <br /><br />
 
       <h5 class="card-title">Agendas Asignadas</h5>
-      <div v-if="dataAgendas && dataAgendas.length > 0" class="table-responsive">
-        <table class="table table-striped table-sm">
+      <div v-if="dataAgendas && dataAgendas.length > 0" class="table-shell" tabindex="0" role="region" aria-label="Agendas asignadas">
+        <table class="table table-striped table-sm" style="--tabla-c1: 'Fecha'; --tabla-c2: 'Tipo'; --tabla-c3: 'Hora de inicio'">
           <thead class="table-secondary">
             <tr>
               <th scope="col">Fecha</th>
-              <th scope="col">Horario</th>
               <th scope="col">Tipo</th>
-              <th scope="col">Estado</th>
+              <th scope="col">Hora de inicio</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="agenda in dataAgendas" :key="agenda.id">
               <td>{{ agenda.fecha }}</td>
-              <td>{{ agenda.horainicio }} - {{ agenda.horafinal }}</td>
-              <td>{{ agenda.tipo }}</td>
-              <td>
-                <span v-if="agenda.estado === 'activa'" class="badge bg-success">Activa</span>
-                <span v-else-if="agenda.estado === 'inactiva'" class="badge bg-danger">Inactiva</span>
-                <span v-else class="badge bg-secondary">{{ agenda.estado }}</span>
-              </td>
+              <td>{{ agenda.clase === "clases" ? "Clase" : agenda.clase === "fisioterapia" ? "Fisioterapia" : agenda.clase === "consulta" ? "Consulta" : agenda.clase || "—" }}</td>
+              <td>{{ agenda.hora_inicio || "—" }}</td>
             </tr>
           </tbody>
         </table>
@@ -423,7 +422,7 @@ export default {
 .agenda-dia-cabeza {
   container: agenda-dia / inline-size;
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
   gap: 0.5rem;
   margin-bottom: 0.6rem;
@@ -540,13 +539,27 @@ export default {
   outline-offset: 3px;
 }
 
+/* Celular: calendario y resumen apilados; desde 40rem, lado a lado. */
+@container pagina (inline-size >= 40rem) {
+  .agenda-dia-cabeza {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  }
+}
+
 @container agenda-dia (inline-size < 36rem) {
   .agenda-cal {
-    font-size: 0.68rem;
+    font-size: 0.85rem;
   }
 
   .agenda-resumen-numero {
     font-size: 1.6rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .agenda-cal-dias button,
+  .agenda-cal-nav button {
+    min-block-size: 2.4rem;
   }
 }
 </style>

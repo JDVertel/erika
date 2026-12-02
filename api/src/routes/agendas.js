@@ -2,15 +2,35 @@ const express = require("express");
 const pool = require("../db/pool");
 const { requireAuth } = require("../middleware/auth");
 const { asyncHandler, httpError, newId, requireFields, dateOrNull } = require("../lib/http");
+const { asegurarColumnasAgenda, horaValida } = require("../domain/agendas");
 
 const router = express.Router();
 router.use(requireAuth);
+router.use(
+  asyncHandler(async (req, res, next) => {
+    await asegurarColumnasAgenda();
+    next();
+  })
+);
+
+// Las clases necesitan hora de inicio; los demás tipos no la usan.
+function horaInicioPara(clase, valor) {
+  if (clase !== "clases") {
+    return null;
+  }
+  const hora = horaValida(valor);
+  if (!hora) {
+    throw httpError(400, "Las clases necesitan una hora de inicio.");
+  }
+  return hora;
+}
 
 function mapAgenda(row) {
   return {
     id: row.id,
     id_profesional: row.id_profesional,
     fecha: row.fecha,
+    hora_inicio: row.hora_inicio || "",
     id_ips: row.id_ips,
     clase: row.clase,
   };
@@ -68,9 +88,20 @@ router.post(
     const body = req.body || {};
     requireFields(body, ["id_profesional", "fecha"]);
     const id = newId();
+    const clase = body.clase || "";
+    const horaInicio = horaInicioPara(clase, body.hora_inicio);
+    if (horaInicio) {
+      const [repetidas] = await pool.query(
+        "SELECT id FROM agendas WHERE id_profesional = ? AND fecha = ? AND clase = ? AND hora_inicio = ? LIMIT 1",
+        [body.id_profesional, dateOrNull(body.fecha), clase, horaInicio]
+      );
+      if (repetidas.length) {
+        throw httpError(409, `Ya existe una clase el ${body.fecha} a las ${horaInicio}.`);
+      }
+    }
     await pool.query(
-      "INSERT INTO agendas (id, id_profesional, fecha, id_ips, clase) VALUES (?, ?, ?, ?, ?)",
-      [id, body.id_profesional, dateOrNull(body.fecha), body.id_ips || "1", body.clase || ""]
+      "INSERT INTO agendas (id, id_profesional, fecha, hora_inicio, id_ips, clase) VALUES (?, ?, ?, ?, ?, ?)",
+      [id, body.id_profesional, dateOrNull(body.fecha), horaInicio, body.id_ips || "1", clase]
     );
     const [rows] = await pool.query("SELECT * FROM agendas WHERE id = ?", [id]);
     res.status(201).json({ ...mapAgenda(rows[0]), name: id });
@@ -86,13 +117,16 @@ router.put(
     }
     const current = rows[0];
     const body = req.body || {};
+    const clase = body.clase !== undefined ? body.clase : current.clase;
+    const horaInicio = horaInicioPara(clase, body.hora_inicio !== undefined ? body.hora_inicio : current.hora_inicio);
     await pool.query(
-      "UPDATE agendas SET id_profesional = ?, fecha = ?, id_ips = ?, clase = ? WHERE id = ?",
+      "UPDATE agendas SET id_profesional = ?, fecha = ?, hora_inicio = ?, id_ips = ?, clase = ? WHERE id = ?",
       [
         body.id_profesional !== undefined ? body.id_profesional : current.id_profesional,
         body.fecha !== undefined ? dateOrNull(body.fecha) : current.fecha,
+        horaInicio,
         body.id_ips !== undefined ? body.id_ips : current.id_ips,
-        body.clase !== undefined ? body.clase : current.clase,
+        clase,
         current.id,
       ]
     );

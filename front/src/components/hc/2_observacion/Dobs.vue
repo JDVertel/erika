@@ -1,4 +1,5 @@
 <script>
+import { camposHc } from "@/hc/camposHc";
 import {
     mapActions,
     mapGetters,
@@ -10,6 +11,7 @@ import {
 } from "@/data/catalogos.js";
 
 export default {
+    mixins: [camposHc],
     data: () => ({
         data_marcha: observacion_marcha,
         data_movilidad: observacion_movilidad,

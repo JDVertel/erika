@@ -51,6 +51,7 @@ export default {
   /* --------------------------------------------------------------------------------------------------- */
   data: () => ({
     t_reserva: "",
+    horaInicio: "",
     profactivos: "",
     paramsgetAllAgendas: [],
     p_reserva: "",
@@ -163,7 +164,22 @@ export default {
     },
     alternarDia(iso) {
       const guardada = this.agendaGuardada(iso);
-      if (guardada) {
+      // Un día puede tener varias clases si empiezan a horas distintas.
+      const mismaClase = this.esClase
+        ? (Array.isArray(this.fechasActivas) ? this.fechasActivas : []).find(
+            (agenda) => this.diaIso(agenda.fecha) === iso && agenda.hora_inicio === this.horaInicio
+          )
+        : null;
+      if (this.esClase && guardada && !mismaClase) {
+        if (!this.horaInicio) {
+          this.avisoAgenda = "Primero escribe la hora de inicio para agregar otra clase ese día.";
+          return;
+        }
+      } else if (this.esClase ? mismaClase : guardada) {
+        if (this.esClase) {
+          this.avisoAgenda = `Ese día ya tiene una clase a las ${this.horaInicio}.`;
+          return;
+        }
         this.avisoAgenda = this.diaTieneCita(guardada.id)
           ? "Ese día ya tiene una cita y no se puede quitar."
           : "Ese día ya está agendado. Quítalo desde el listado si no tiene citas.";
@@ -243,6 +259,10 @@ export default {
         this.avisoAgenda = "Elige el tipo, el profesional y al menos una fecha.";
         return;
       }
+      if (this.esClase && !this.horaInicio) {
+        this.avisoAgenda = "Escribe la hora de inicio de la clase.";
+        return;
+      }
       this.guardandoFechas = true;
       this.avisoAgenda = "";
       try {
@@ -252,6 +272,7 @@ export default {
             fecha,
             id_ips: this.id_ips,
             clase: this.t_reserva,
+            hora_inicio: this.esClase ? this.horaInicio : undefined,
             bd: "agendas",
           });
         }
@@ -259,7 +280,7 @@ export default {
         await this.GetListadoAgendas();
         this.avisoAgenda = "Las fechas quedaron agendadas.";
       } catch (error) {
-        this.avisoAgenda = "No se pudieron guardar todas las fechas.";
+        this.avisoAgenda = error?.response?.data?.error || "No se pudieron guardar todas las fechas.";
       } finally {
         this.guardandoFechas = false;
       }
@@ -361,8 +382,11 @@ export default {
       return moment(new Date()).format("YYYY-MM-DD");
     },
 
+    esClase() {
+      return this.t_reserva === "clases";
+    },
     isButtonDisabled() {
-      return !this.t_reserva || !this.p_reserva || !this.fechasPorGuardar.length || this.guardandoFechas;
+      return !this.t_reserva || !this.p_reserva || !this.fechasPorGuardar.length || this.guardandoFechas || (this.esClase && !this.horaInicio);
     },
     tituloMes() {
       return `${MESES[this.mesNumero - 1] || ""} ${this.mesAnio}`;
@@ -551,7 +575,7 @@ organizar las fechas(reservar cita)  en orden ya que aparecen desordenadas
                 <tbody>
                   <tr v-for="dia in diasProgramados" :key="dia.id">
                     <th scope="row">{{ textoFecha(dia.fecha) }}</th>
-                    <td>{{ etiquetaClase(dia.clase) }}</td>
+                    <td>{{ etiquetaClase(dia.clase) }}<template v-if="dia.hora_inicio"> · {{ dia.hora_inicio }}</template></td>
                     <td>
                       <div class="agenda-dias-opciones">
                         <button type="button" class="btn btn-sm btn-outline-secondary" @click="editarAgendamiento(dia)">
@@ -618,6 +642,16 @@ organizar las fechas(reservar cita)  en orden ya que aparecen desordenadas
                       </option>
                     </select>
                   </div>
+                  <div v-if="esClase" class="agenda-campo">
+                    <label for="agenda-hora-inicio">Hora de inicio de la clase</label>
+                    <input
+                      id="agenda-hora-inicio"
+                      type="time"
+                      class="form-control form-control-sm"
+                      required
+                      v-model="horaInicio"
+                    />
+                  </div>
                 </fieldset>
                 <fieldset class="agenda-sesion">
                   <legend>Calendario</legend>
@@ -673,7 +707,7 @@ organizar las fechas(reservar cita)  en orden ya que aparecen desordenadas
               <tbody>
                 <tr v-for="fecha in fechasActivas" :key="fecha.id">
                   <td>{{ fecha.fecha }}</td>
-                  <td>{{ fecha.clase }}</td>
+                  <td>{{ fecha.clase }}<template v-if="fecha.hora_inicio"> · {{ fecha.hora_inicio }}</template></td>
                   <!-- <td></td> -->
 
                   <td>

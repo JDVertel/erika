@@ -1,6 +1,8 @@
 <script>
 import HCdetallada from "./h_clinica.vue";
+import axios from "axios";
 import localApi from "@/api/localApi";
+import { apiBaseUrl, authHeaders } from "@/api/session";
 import { getCachedUserProfile } from "@/security/accessControl";
 import { instantaneaProfesional, instantaneaUsuario, nombrePersona } from "./personas";
 
@@ -25,6 +27,9 @@ export default {
         profesionales: [],
         paciente: null,
         aviso: "",
+        tiposHc: [],
+        tipoHcId: "",
+        tiposListos: false,
     }),
 
     components: {
@@ -42,26 +47,61 @@ export default {
         nombrePersona,
 
         async cargarContexto() {
-            const [{ data: profesionales }, { data: pacientes }] = await Promise.all([
-                localApi.get("/profesionales.json"),
-                localApi.get("/pacientes.json", {
-                    params: { orderBy: '"numdoc"', equalTo: `"${this.idpaciente}"` },
-                }),
-            ]);
-            this.profesionales = Object.values(profesionales || {});
-            this.paciente = Object.values(pacientes || {})[0] || null;
-            const pedido = String(this.idprofesional || "");
-            const coincide = this.profesionales.find((persona) => String(persona.id) === pedido);
-            const perfil = getCachedUserProfile() || {};
-            const propio = this.profesionales.find((persona) => String(persona.id) === String(perfil.uid || perfil.id || ""));
-            if (coincide) {
-                this.idprofesional = coincide.id;
-            } else if (propio) {
-                this.idprofesional = propio.id;
-            } else if (this.profesionales.length === 1) {
-                this.idprofesional = this.profesionales[0].id;
-            } else {
-                this.idprofesional = "";
+            try {
+                const [{ data: profesionales }, { data: pacientes }] = await Promise.all([
+                    localApi.get("/profesionales.json"),
+                    localApi.get("/pacientes.json", {
+                        params: { orderBy: '"numdoc"', equalTo: `"${this.idpaciente}"` },
+                    }),
+                ]);
+                this.profesionales = Object.values(profesionales || {});
+                this.paciente = Object.values(pacientes || {})[0] || null;
+                const pedido = String(this.idprofesional || "");
+                const coincide = this.profesionales.find((persona) => String(persona.id) === pedido);
+                const perfil = getCachedUserProfile() || {};
+                const propio = this.profesionales.find((persona) => String(persona.id) === String(perfil.uid || perfil.id || ""));
+                if (coincide) {
+                    this.idprofesional = coincide.id;
+                } else if (propio) {
+                    this.idprofesional = propio.id;
+                } else if (this.profesionales.length === 1) {
+                    this.idprofesional = this.profesionales[0].id;
+                } else {
+                    this.idprofesional = "";
+                }
+            } finally {
+                await this.cargarTiposHc();
+            }
+        },
+
+        async cargarTiposHc() {
+            this.tiposListos = false;
+            if (!this.idprofesional) {
+                this.tiposHc = [];
+                this.tipoHcId = "";
+                this.tiposListos = true;
+                return;
+            }
+            try {
+                const headers = authHeaders();
+                const [tipos, asignacion] = await Promise.all([
+                    axios.get(`${apiBaseUrl}/api/hc-tipos`, { headers }),
+                    axios.get(`${apiBaseUrl}/api/hc-tipos/asignacion/${this.idprofesional}`, { headers }),
+                ]);
+                const ids = new Set((asignacion.data.tipos || []).map(String));
+                this.tiposHc = ids.size
+                    ? (tipos.data.tipos || []).filter((tipo) => ids.has(String(tipo.id)))
+                    : [];
+                if (this.tiposHc.length === 1) {
+                    this.tipoHcId = this.tiposHc[0].id;
+                } else if (!this.tiposHc.some((tipo) => String(tipo.id) === String(this.tipoHcId))) {
+                    this.tipoHcId = "";
+                }
+            } catch (error) {
+                this.tiposHc = [];
+                this.tipoHcId = "";
+            } finally {
+                this.tiposListos = true;
             }
         },
 
@@ -69,6 +109,10 @@ export default {
             const profesional = this.profesionales.find((persona) => String(persona.id) === String(this.idprofesional));
             if (!profesional) {
                 this.aviso = "Selecciona el profesional que atiende esta historia.";
+                return;
+            }
+            if (this.tiposHc.length > 1 && !this.tipoSeleccionado) {
+                this.aviso = "Selecciona el tipo de historia clínica.";
                 return;
             }
             this.aviso = "";
@@ -84,7 +128,7 @@ export default {
                 idpaciente: this.idpaciente,
                 idprofesional: profesional.id,
                 idips: this.idips || perfil.id_ips || "1",
-                tipoC: this.tipoC || "",
+                tipoC: this.tipoSeleccionado?.nombre || this.tipoC || "",
                 fecha: fechaLocal(),
                 profesional: instantaneaProfesional({ ...profesional, firma }),
                 usuario: instantaneaUsuario(perfil),
@@ -111,6 +155,9 @@ export default {
         },
         nombreUsuario() {
             return nombrePersona(this.perfilUsuario) || this.perfilUsuario.email || "Sin usuario";
+        },
+        tipoSeleccionado() {
+            return this.tiposHc.find((tipo) => String(tipo.id) === String(this.tipoHcId)) || null;
         },
     },
 
@@ -139,7 +186,7 @@ export default {
                     <strong>Profesional:</strong> {{ nombrePersona(profesionalElegido) || "Sin profesional" }}
                 </div>
                 <div class="col-6 col-md-2"><strong>Registro:</strong> {{ profesionalElegido?.tarjeta_profesional || profesionalElegido?.reg_medico || "Sin registro" }}</div>
-                <div class="col-6 col-md-2"><strong>Tipo cita:</strong> {{ tipoC }}</div>
+                <div class="col-6 col-md-2"><strong>Tipo de historia:</strong> {{ tipoSeleccionado?.nombre || tipoC }}</div>
             </div>
             <hr />
             <div class="row">
@@ -160,17 +207,24 @@ export default {
         <br />
         <form class="hc-profesional" aria-labelledby="hc-atencion-titulo" @submit.prevent="crearNuevoRegistro" v-if="!StateNumRegHC">
             <label for="hc-profesional">Profesional <span aria-hidden="true">*</span></label>
-            <select id="hc-profesional" name="profesional" v-model="idprofesional" required>
+            <select id="hc-profesional" name="profesional" v-model="idprofesional" required @change="cargarTiposHc">
                 <option value="" disabled>Selecciona el profesional</option>
                 <option v-for="persona in profesionales" :key="persona.id" :value="persona.id">{{ nombrePersona(persona) }}</option>
             </select>
+            <fieldset v-if="tiposHc.length > 1" class="hc-tipos">
+                <legend>Tipo de historia</legend>
+                <label v-for="tipo in tiposHc" :key="tipo.id">
+                    <input type="radio" name="tipo-hc" :value="tipo.id" v-model="tipoHcId" required />
+                    {{ tipo.nombre }}
+                </label>
+            </fieldset>
             <p v-if="aviso">{{ aviso }}</p>
-            <button class="btn btn-primary" type="submit">+ Crear nuevo registro en la Historia Clinica</button>
+            <button class="btn btn-primary" type="submit" :disabled="!tiposListos">+ Crear nuevo registro en la Historia Clinica</button>
         </form>
 
         <br />
         <div class="container-fluid" v-if="idpaciente && idprofesional && idips && this.StateNumRegHC">
-            <C_Hc />
+            <C_Hc :tipo-hc="tipoSeleccionado" />
         </div>
     </div>
 </div>
@@ -195,6 +249,34 @@ export default {
 
 .hc-profesional select {
     min-width: min(100%, 22rem);
+}
+
+.hc-tipos {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0.4rem;
+    border: 1px solid var(--color-borde, #d7ddd9);
+    border-radius: 0.4rem;
+}
+
+.hc-tipos legend {
+    float: none;
+    width: auto;
+    padding: 0 0.25rem;
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.hc-tipos label {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-weight: 400;
+}
+
+.hc-tipos input {
+    appearance: auto;
 }
 </style>
 

@@ -247,8 +247,11 @@ const actions = {
      */
     CreateAgendaNueva: async ({ commit }, entradas) => {
         console.log("Creating new agenda:", entradas);
-        const { id_profesional, fecha, id_ips, clase, bd } = entradas;
+        const { id_profesional, fecha, id_ips, clase, hora_inicio, bd } = entradas;
         const D_Save = { id_profesional, fecha, id_ips, clase };
+        if (clase === "clases") {
+            D_Save.hora_inicio = hora_inicio;
+        }
         const Ruta = `/${bd}.json`;
         const { data } = await localApi.post(Ruta, D_Save);
         D_Save.id = data.name;

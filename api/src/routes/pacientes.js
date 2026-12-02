@@ -3,6 +3,37 @@ const pool = require("../db/pool");
 const { requireAuth } = require("../middleware/auth");
 const { asyncHandler, httpError, newId, requireFields, dateOrNull } = require("../lib/http");
 
+const PLANES = [
+  { categoria: "clase", nombre: "Clases" },
+  { categoria: "consulta", nombre: "Consultas" },
+  { categoria: "fisioterapia", nombre: "Fisioterapia" },
+];
+
+function soloAdmin(req, res, next) {
+  if (req.user?.rol !== "admin") {
+    next(httpError(403, "Solo un administrador puede consultar pacientes"));
+    return;
+  }
+  next();
+}
+
+function clavesPaciente(paciente) {
+  const claves = new Set([paciente.id, paciente.numdoc].filter(Boolean));
+  const tipo = String(paciente.tipo_documento || "").trim();
+  const numero = String(paciente.numdoc || "");
+  if (tipo && numero && !numero.startsWith(tipo)) {
+    claves.add(`${tipo}${numero}`);
+  }
+  return [...claves];
+}
+
+function sesiones(fila) {
+  const paquete = Number(fila.combo);
+  const cantidad = Number(fila.cant);
+  const base = Number.isFinite(paquete) && paquete > 0 ? paquete : 1;
+  return base * (Number.isFinite(cantidad) && cantidad > 0 ? cantidad : 1);
+}
+
 const router = express.Router();
 router.use(requireAuth);
 
@@ -59,6 +90,130 @@ router.get(
     const sql = `SELECT * FROM pacientes ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY apell1, name1`;
     const [rows] = await pool.query(sql, params);
     res.json(rows.map(mapPaciente));
+  })
+);
+
+router.get(
+  "/buscar",
+  soloAdmin,
+  asyncHandler(async (req, res) => {
+    await ensurePacienteColumns();
+    const q = String(req.query.q || "").trim();
+    if (q.length < 2) {
+      throw httpError(400, "Escribe al menos 2 caracteres");
+    }
+    const like = `%${q}%`;
+    const [rows] = await pool.query(
+      `SELECT * FROM pacientes
+       WHERE CONCAT_WS(' ', name1, name2, apell1, apell2) LIKE ?
+          OR email LIKE ? OR numdoc LIKE ? OR celular LIKE ?
+       ORDER BY apell1, name1
+       LIMIT 30`,
+      [like, like, like, like]
+    );
+    res.json(rows.map(mapPaciente));
+  })
+);
+
+router.get(
+  "/:id/expediente",
+  soloAdmin,
+  asyncHandler(async (req, res) => {
+    await ensurePacienteColumns();
+    const [rows] = await pool.query("SELECT * FROM pacientes WHERE id = ? LIMIT 1", [req.params.id]);
+    const paciente = rows[0];
+    if (!paciente) {
+      throw httpError(404, "Paciente no encontrado");
+    }
+    const claves = clavesPaciente(paciente);
+    const marcas = claves.map(() => "?").join(", ");
+    const [detalle] = await pool.query(
+      `SELECT idfact, fecha, categoria, nombre, combo, cant, precio, subt
+       FROM facturas_detalle WHERE idpac IN (${marcas})
+       ORDER BY fecha DESC, idfact`,
+      claves
+    );
+    const [citas] = await pool.query(
+      `SELECT c.id, c.fecha, c.hora, c.estado, c.tipo, c.paciente,
+              TRIM(CONCAT(COALESCE(p.name1, ''), ' ', COALESCE(p.apell1, ''))) AS profesional
+       FROM citas c
+       LEFT JOIN profesionales p ON p.id = c.idprofesional
+       WHERE c.numdoc IN (${marcas})
+       ORDER BY c.fecha DESC, c.hora DESC`,
+      claves
+    );
+    const [historias] = await pool.query(
+      `SELECT id, tipo_c, fecha FROM hc_cabeceras
+       WHERE idpaciente IN (${marcas})
+       ORDER BY fecha DESC`,
+      claves
+    );
+    const activas = citas.filter((cita) => !["cancelada", "cancelado", "no", "no asistio", "no asistió"].includes(String(cita.estado || "").trim().toLowerCase()));
+    const planes = PLANES.map((plan) => {
+      const filas = detalle.filter((fila) => String(fila.categoria || "").toLowerCase() === plan.categoria);
+      const compradas = filas.reduce((suma, fila) => suma + sesiones(fila), 0);
+      // Solo descuentan el paquete las citas desde la primera compra de ese servicio.
+      const desde = filas.map((fila) => String(fila.fecha || "").slice(0, 10)).filter(Boolean).sort()[0] || "";
+      const programadas = activas.filter((cita) => {
+        const tipo = String(cita.tipo || "").toLowerCase();
+        const delPlan = tipo === plan.categoria || (plan.categoria === "clase" && tipo === "clases");
+        return delPlan && String(cita.fecha || "").slice(0, 10) >= desde;
+      }).length;
+      return { ...plan, compradas, programadas, disponibles: Math.max(0, compradas - programadas) };
+    }).filter((plan) => plan.compradas > 0 || plan.programadas > 0);
+    const compras = [];
+    detalle.forEach((fila) => {
+      let factura = compras.find((item) => item.idfact === fila.idfact);
+      if (!factura) {
+        factura = { idfact: fila.idfact, fecha: fila.fecha, lineas: [], total: 0 };
+        compras.push(factura);
+      }
+      factura.lineas.push({
+        categoria: fila.categoria,
+        nombre: fila.nombre,
+        combo: fila.combo,
+        cant: fila.cant,
+        precio: fila.precio,
+        subt: fila.subt,
+      });
+      factura.total += Number(fila.subt) || 0;
+    });
+    res.json({
+      paciente: mapPaciente(paciente),
+      planes,
+      compras,
+      reservas: citas,
+      historias,
+    });
+  })
+);
+
+// Cancela una cita agendada del paciente. La cita queda en el historial con
+// estado "cancelada" y deja de descontar del saldo de su plan.
+router.post(
+  "/:id/reservas/:citaId/cancelar",
+  soloAdmin,
+  asyncHandler(async (req, res) => {
+    const [pacientes] = await pool.query("SELECT * FROM pacientes WHERE id = ? LIMIT 1", [req.params.id]);
+    const paciente = pacientes[0];
+    if (!paciente) {
+      throw httpError(404, "Paciente no encontrado");
+    }
+    const claves = clavesPaciente(paciente);
+    const [citas] = await pool.query(
+      `SELECT id, estado FROM citas WHERE id = ? AND numdoc IN (${claves.map(() => "?").join(", ")}) LIMIT 1`,
+      [req.params.citaId, ...claves]
+    );
+    const cita = citas[0];
+    if (!cita) {
+      throw httpError(404, "Esa reserva no es de este paciente.");
+    }
+    const estado = String(cita.estado || "").trim().toLowerCase();
+    if (estado !== "0" && estado !== "reservada") {
+      throw httpError(409, "Solo se pueden cancelar reservas agendadas.");
+    }
+    await pool.query("UPDATE citas SET estado = 'cancelada' WHERE id = ?", [cita.id]);
+    res.json({ id: cita.id, estado: "cancelada" });
   })
 );
 

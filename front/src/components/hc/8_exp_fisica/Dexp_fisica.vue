@@ -1,10 +1,12 @@
 <script>
+import { camposHc } from "@/hc/camposHc";
 import { computed } from "vue";
 import { exp_fisica } from "@/data/catalogos.js";
 import { BuscarDetalles, BuscarExpFisicaDetalleNombre } from "./../../backend/rutinas.js";
 import { mapActions, mapGetters, mapState } from "vuex";
 
 export default {
+    mixins: [camposHc],
   data: () => ({
     bd: "hc8_expfisica",
     data_exp: exp_fisica,

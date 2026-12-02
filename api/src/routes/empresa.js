@@ -58,15 +58,21 @@ function parseDisclaimer(value) {
       return null;
     }
   }
+  if (typeof parsed === "string") {
+    const suelto = textoDisclaimer(parsed, 4000);
+    return suelto ? { texto: suelto } : null;
+  }
   if (!parsed || typeof parsed !== "object") {
     return null;
   }
-  return {
-    titulo: textoDisclaimer(parsed.titulo, 160),
-    queEs: textoDisclaimer(parsed.queEs, 1500),
-    importancia: textoDisclaimer(parsed.importancia, 1500),
-    uso: textoDisclaimer(parsed.uso, 1500),
-  };
+  const directo = textoDisclaimer(parsed.texto, 4000);
+  if (directo || typeof parsed.texto === "string") {
+    return { texto: directo };
+  }
+  const partes = [parsed.titulo, parsed.queEs, parsed.importancia, parsed.uso]
+    .map((parte) => textoDisclaimer(parte, 1500))
+    .filter(Boolean);
+  return partes.length ? { texto: partes.join("\n\n").slice(0, 4000) } : null;
 }
 
 function disclaimerParaGuardar(value) {

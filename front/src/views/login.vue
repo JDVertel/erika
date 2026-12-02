@@ -20,7 +20,11 @@ export default {
             this.errorMessage = "";
 
             try {
-                await loginWithPassword(this.user, this.pass);
+                const usuario = await loginWithPassword(this.user, this.pass);
+                if (usuario?.debeCambiarClave === true || usuario?.debeCambiarClave === 1 || usuario?.debeCambiarClave === "1") {
+                    this.$router.push({ name: "cuenta" });
+                    return;
+                }
                 const redirect = this.$route.query.redirect || { name: "home", query: { openMenu: "1" } };
                 this.$router.push(redirect);
             } catch (error) {
@@ -89,10 +93,9 @@ export default {
     background: rgba(255, 255, 255, 0.97);
     border-radius: 1.5rem;
     box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.18);
-    padding: 2.5rem 2rem;
-    min-width: 320px;
-    max-width: 370px;
-    width: 100%;
+    padding: clamp(1.2rem, 4vw, 2.5rem) clamp(1rem, 4vw, 2rem);
+    inline-size: min(100%, 23rem);
+    max-inline-size: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;

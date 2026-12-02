@@ -62,24 +62,26 @@ router.put(
     const actual = String(req.body.actual || "");
     const nueva = String(req.body.nueva || "");
     const confirmacion = String(req.body.confirmacion || "");
-    if (!actual || !nueva || !confirmacion) {
-      throw httpError(400, "Escribe la contraseña actual y las dos nuevas");
+    const [rows] = await pool.query("SELECT * FROM usuarios WHERE id = ? LIMIT 1", [req.user.uid]);
+    const user = rows[0];
+    const temporal = Boolean(user.debe_cambiar_clave);
+    if (!nueva || !confirmacion || (!temporal && !actual)) {
+      throw httpError(400, temporal ? "Escribe la contraseña nueva dos veces" : "Escribe la contraseña actual y las dos nuevas");
     }
-    if (nueva.length < 6) {
-      throw httpError(400, "La contraseña nueva debe tener al menos 6 caracteres");
+    if (!/^(?=.*\d)(?=.*[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]).{6,}$/.test(nueva)) {
+      throw httpError(400, "La contraseña nueva debe tener al menos 6 caracteres, una letra y un número");
     }
     if (nueva !== confirmacion) {
       throw httpError(400, "Las dos contraseñas nuevas no coinciden");
     }
-    if (nueva === actual) {
+    if (!temporal && nueva === actual) {
       throw httpError(400, "La contraseña nueva debe ser distinta de la actual");
     }
-
-    const [rows] = await pool.query("SELECT * FROM usuarios WHERE id = ? LIMIT 1", [req.user.uid]);
-    const user = rows[0];
-    const matches = await bcrypt.compare(actual, user.password_hash);
-    if (!matches) {
-      throw httpError(401, "La contraseña actual no es correcta");
+    if (!temporal) {
+      const matches = await bcrypt.compare(actual, user.password_hash);
+      if (!matches) {
+        throw httpError(401, "La contraseña actual no es correcta");
+      }
     }
 
     const passwordHash = await bcrypt.hash(nueva, 10);

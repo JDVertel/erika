@@ -1,4 +1,5 @@
 <script>
+import { camposHc } from "@/hc/camposHc";
 import {
     mapActions,
     mapState
@@ -11,6 +12,7 @@ import {
     BuscarDetallesNombre
 } from "./../../backend/rutinas.js";
 export default {
+    mixins: [camposHc],
     data: () => ({
         data_v_anterior: eval_postural.filter((el) => el.clase == "vista anterior"),
         data_v_lateral: eval_postural.filter((el) => el.clase == "vista lateral"),

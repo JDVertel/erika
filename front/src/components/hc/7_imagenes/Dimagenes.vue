@@ -1,8 +1,10 @@
 <script>
+import { camposHc } from "@/hc/camposHc";
 import { uploadImage } from "@/api/session";
 import { mapActions, mapState } from "vuex";
 
 export default {
+    mixins: [camposHc],
   data() {
     return {
       imgDescripcion: "",

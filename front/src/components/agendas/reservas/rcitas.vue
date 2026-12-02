@@ -82,6 +82,16 @@ export default {
     /* ------------------------------------------------------------------------ */
 
     methods: {
+        marcarTipo(evento) {
+            const campo = evento.target;
+            const invalido = campo.matches(":user-invalid");
+            campo.setAttribute("aria-invalid", invalido ? "true" : "false");
+            if (invalido) {
+                campo.setAttribute("aria-describedby", "reserva-tipo-error");
+            } else {
+                campo.removeAttribute("aria-describedby");
+            }
+        },
         ...mapActions("Agendas", [
             "getDatabyParam",
             "getDataByRangoSuperior",
@@ -656,13 +666,17 @@ export default {
                     <h2 id="reserva-paciente-titulo">Paciente</h2>
                     <search aria-labelledby="reserva-paciente-titulo">
                         <form class="reserva-buscar" aria-labelledby="reserva-paciente-titulo" @submit.prevent="BTN_Buscar_paciente">
-                            <fieldset class="reserva-opciones">
-                                <legend>Tipo de documento</legend>
-                                <span class="reserva-opcion"><input id="reserva-cc" type="radio" name="tipo_documento" value="CC" v-model="B_tipodoc" required><label for="reserva-cc">CC</label></span>
-                                <span class="reserva-opcion"><input id="reserva-ti" type="radio" name="tipo_documento" value="TI" v-model="B_tipodoc"><label for="reserva-ti">TI</label></span>
-                                <span class="reserva-opcion"><input id="reserva-ce" type="radio" name="tipo_documento" value="CE" v-model="B_tipodoc"><label for="reserva-ce">CE</label></span>
-                                <span class="reserva-opcion"><input id="reserva-pa" type="radio" name="tipo_documento" value="PA" v-model="B_tipodoc"><label for="reserva-pa">PAS</label></span>
-                            </fieldset>
+                            <div class="reserva-campo">
+                                <label for="reserva-tipo">Tipo de documento <span aria-hidden="true">*</span></label>
+                                <select id="reserva-tipo" name="tipo_documento" v-model="B_tipodoc" required aria-invalid="false" @change="marcarTipo" @invalid="marcarTipo">
+                                    <option value="" disabled>Selecciona</option>
+                                    <option value="CC">CC</option>
+                                    <option value="TI">TI</option>
+                                    <option value="CE">CE</option>
+                                    <option value="PA">PAS</option>
+                                </select>
+                                <p id="reserva-tipo-error" class="reserva-error">Elige el tipo de documento.</p>
+                            </div>
                             <div class="reserva-campo">
                                 <label for="reserva-numdoc">Número <span aria-hidden="true">*</span></label>
                                 <input id="reserva-numdoc" name="numdoc" type="text" inputmode="numeric" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" v-model="B_numdoc" required autofocus>
@@ -889,8 +903,21 @@ export default {
   outline-offset: 2px;
 }
 
-.reserva-cuerpo input:user-invalid {
+.reserva-cuerpo input:user-invalid,
+.reserva-cuerpo select:user-invalid {
   border-color: #9b2c2c;
+}
+
+.reserva-error {
+  display: none;
+  margin: 0;
+  color: #9b2c2c;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.reserva-cuerpo select:user-invalid + .reserva-error {
+  display: block;
 }
 
 .reserva-opciones {
@@ -1061,6 +1088,7 @@ export default {
   .reserva-cabecera button,
   .reserva-cuerpo button,
   .reserva-cuerpo input:not([type="radio"]),
+  .reserva-cuerpo select,
   .reserva-opcion {
     min-block-size: 2.75rem;
   }

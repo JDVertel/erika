@@ -16,6 +16,7 @@ import axios from "axios";
 import { mapState } from "vuex";
 import { apiBaseUrl, authHeaders } from "@/api/session";
 import { getCachedUserProfile } from "@/security/accessControl";
+import { MODULOS_HC } from "@/hc/modulosHc";
 
 function registroAbierto(valor) {
   if (Array.isArray(valor)) {
@@ -25,6 +26,12 @@ function registroAbierto(valor) {
 }
 
 export default {
+  props: {
+    tipoHc: {
+      type: Object,
+      default: null,
+    },
+  },
   data: () => ({
     avisoCierre: "",
     cerrando: false,
@@ -46,6 +53,25 @@ export default {
     D_ordenmedica,
   },
   methods: {
+    componenteDe(modulo) {
+      const referencia = this.$refs[modulo.ref];
+      return Array.isArray(referencia) ? referencia[0] : referencia;
+    },
+    faltantes() {
+      const mensajes = [];
+      for (const modulo of this.modulosVisibles) {
+        const componente = this.componenteDe(modulo);
+        const claves = componente?.faltanObligatorios?.() || [];
+        if (!claves.length) {
+          continue;
+        }
+        const nombres = claves.map(
+          (clave) => modulo.campos.find((campo) => campo.clave === clave)?.nombre || clave
+        );
+        mensajes.push(`${modulo.nombre}: ${nombres.join(", ")}`);
+      }
+      return mensajes.length ? `Faltan campos obligatorios. ${mensajes.join(". ")}.` : "";
+    },
     async guardarTodo() {
       this.avisoCierre = "";
       const registro = registroAbierto(this.StateNumRegHC);
@@ -53,6 +79,12 @@ export default {
       const idprofesional = registro?.idprofesional;
       if (!idhc || !idprofesional) {
         this.avisoCierre = "No hay una historia abierta para cerrar.";
+        this.$nextTick(() => this.$refs.avisoCierre?.focus());
+        return;
+      }
+      const faltante = this.faltantes();
+      if (faltante) {
+        this.avisoCierre = faltante;
         this.$nextTick(() => this.$refs.avisoCierre?.focus());
         return;
       }
@@ -79,19 +111,12 @@ export default {
       }
 
       try {
-        await this.$refs.G_consulta.guardarInfo1();
-        await this.$refs.G_observacion.guardarInfo2();
-        await this.$refs.G_inspestatica.guardarInfo3();
-        await this.$refs.G_eval_post.guardarInfo4();
-        await this.$refs.G_insp_dinam.guardarInfo5();
-        await this.$refs.G_esc_visual.guardarInfo6();
-        await this.$refs.G_imagenes.uploadImage_p7();
-        await this.$refs.G_exp_fisica.guardarInfo8();
-        await this.$refs.G_sis_muscular.guardarInfo9();
-        await this.$refs.G_analisis.guardarInfo10();
-        await this.$refs.G_diagnostico.guardarInfo11();
-        await this.$refs.G_tratamiento.guardarInfo12();
-        await this.$refs.G_ordenmedica.guardarInfo13();
+        for (const modulo of this.modulosVisibles) {
+          const componente = this.componenteDe(modulo);
+          if (componente?.[modulo.guardar]) {
+            await componente[modulo.guardar]();
+          }
+        }
 
         this.$router.push("/profesional");
       } catch (error) {
@@ -104,25 +129,37 @@ export default {
   },
   computed: {
     ...mapState("hc", ["StateNumRegHC"]),
+    modulosVisibles() {
+      const pedido = Array.isArray(this.tipoHc?.modulos) ? this.tipoHc.modulos : [];
+      if (!pedido.length) {
+        return MODULOS_HC.map((modulo) => ({ ...modulo, obligatorios: [] }));
+      }
+      return pedido
+        .map((item) => {
+          const base = MODULOS_HC.find((modulo) => modulo.clave === item.clave);
+          if (!base) {
+            return null;
+          }
+          const permitidos = new Set(base.campos.map((campo) => campo.clave));
+          const obligatorios = (Array.isArray(item.campos) ? item.campos : []).filter((clave) => permitidos.has(clave));
+          return { ...base, obligatorios };
+        })
+        .filter(Boolean);
+    },
   },
 };
 </script>
 
 <template>
   <div class="accordion custom-header" id="accordionPanelsStayOpenExample">
-    <D_consulta ref="G_consulta" />
-    <D_observacion ref="G_observacion" />
-    <D_inspestatica ref="G_inspestatica" />
-    <D_eval_post ref="G_eval_post" />
-    <D_insp_dinam ref="G_insp_dinam" />
-    <D_esc_visual ref="G_esc_visual" />
-    <D_imagenes ref="G_imagenes" />
-    <D_exp_fisica ref="G_exp_fisica" />
-    <D_sis_muscular ref="G_sis_muscular" />
-    <D_analisis ref="G_analisis" />
-    <D_diagnostico ref="G_diagnostico" />
-    <D_tratamiento ref="G_tratamiento" />
-    <D_ordenmedica ref="G_ordenmedica" />
+    <p v-if="tipoHc" class="hc-tipo-activo">{{ tipoHc.nombre }}</p>
+    <component
+      v-for="modulo in modulosVisibles"
+      :key="modulo.clave"
+      :is="modulo.componente"
+      :obligatorios="modulo.obligatorios"
+      :ref="modulo.ref"
+    />
 
     <br />
     <div class="row">
@@ -141,6 +178,11 @@ export default {
 .hc-cierre-error {
   margin: 0 0 0.5rem;
   color: #9b1c1c;
+  font-weight: 700;
+}
+
+.hc-tipo-activo {
+  margin: 0 0 0.4rem;
   font-weight: 700;
 }
 </style>

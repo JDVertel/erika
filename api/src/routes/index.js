@@ -15,6 +15,8 @@ const hc = require("./hc");
 const catalogos = require("./catalogos");
 const archivos = require("./archivos");
 const apariencia = require("./apariencia");
+const hcTipos = require("./hcTipos");
+const reservasVirtuales = require("./reservasVirtuales");
 
 const router = express.Router();
 
@@ -34,5 +36,7 @@ router.use("/hc", hc);
 router.use("/catalogos", catalogos);
 router.use("/archivos", archivos);
 router.use("/apariencia", apariencia);
+router.use("/hc-tipos", hcTipos);
+router.use("/reservas-virtuales", reservasVirtuales);
 
 module.exports = router;

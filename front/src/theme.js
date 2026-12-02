@@ -216,8 +216,8 @@ export const DEFAULT_THEME = {
   colorTexto: "#1e2a26",
   colorTitulo: "#1b6b57",
   fuente: FUENTES[0].id,
-  tamano: 16,
-  tamanoTitulo: 28,
+  tamano: 15,
+  tamanoTitulo: 22,
   logoMenu: "",
   logoLogin: "",
   fondoPortada: "",
@@ -225,7 +225,7 @@ export const DEFAULT_THEME = {
   opacidadVelo: 40,
   colorTituloPortada: "#ffffff",
   colorMenu: "#ffffff",
-  tamanoMenu: 16,
+  tamanoMenu: 14,
   degradado: [],
   sombraTitulos: true,
   tituloPestana: "OrtoRehabVertel",
@@ -398,8 +398,10 @@ export function applyTheme(theme = {}) {
   root.style.setProperty("--fuente-ui", pilaFuente);
   root.style.setProperty("--bs-font-sans-serif", pilaFuente);
   root.style.setProperty("--bs-body-font-family", pilaFuente);
+  // El texto escala la raíz (todo lo medido en rem lo sigue); los títulos se
+  // guardan relativos al texto para que el h1 mida justo lo configurado.
   root.style.setProperty("--tipo-escala", String(next.tamano / 16));
-  root.style.setProperty("--titulo-escala", String(next.tamanoTitulo / 16));
+  root.style.setProperty("--titulo-escala", String(next.tamanoTitulo / next.tamano));
   root.style.setProperty("--foto-fundido", `${Math.min(1100, Math.max(450, next.segundosImagen * 180))}ms`);
   root.style.setProperty("--color-menu", next.colorMenu);
   root.style.setProperty("--tamano-menu", `${next.tamanoMenu}px`);

@@ -1,4 +1,5 @@
 <script>
+import { camposHc } from "@/hc/camposHc";
 import {
     insp_estatica
 } from "@/data/catalogos.js";
@@ -8,6 +9,7 @@ import {
     mapState
 } from "vuex";
 export default {
+    mixins: [camposHc],
     data: () => ({
         data_ie_piel: insp_estatica.filter((el) => el.clas === "piel")[0],
         data_ie_lesiones: insp_estatica.filter((el) => el.clas === "lesiones")[0],

@@ -1,12 +1,16 @@
 <script>
+import { camposHc } from "@/hc/camposHc";
 import { mapActions, mapGetters, mapState } from "vuex";
 export default {
+    mixins: [camposHc],
   data() {
     return {
       cupsSeleccionado: null,
       cantidad: "",
       frecuencia: "",
       busquedaCUPS: "",
+      listaCupsAbierta: false,
+      listaCupsCompleta: false,
       NewAntec: [],
       ArraySaveConsulta: [],
       /*  */
@@ -27,9 +31,18 @@ export default {
     etiqueta(item) {
       return `${item.codigo} - ${item.descripcion}`;
     },
+    alEscribirCUPS() {
+      this.listaCupsCompleta = false;
+      this.listaCupsAbierta = this.busquedaCUPS.trim().length >= 3;
+      this.elegirCUPS();
+    },
+    abrirListaCUPS() {
+      this.listaCupsCompleta = true;
+      this.listaCupsAbierta = true;
+    },
     elegirCUPS() {
       const texto = this.busquedaCUPS.trim().toLowerCase();
-      this.cupsSeleccionado = this.listaCups.find((item) => {
+      this.cupsSeleccionado = this.disponiblesCups.find((item) => {
         const codigo = String(item.codigo || "").toLowerCase();
         return codigo === texto || this.etiqueta(item).toLowerCase() === texto;
       }) || null;
@@ -37,8 +50,11 @@ export default {
     seleccionarCUPS(item) {
       this.cupsSeleccionado = item;
       this.busquedaCUPS = this.etiqueta(item);
+      this.listaCupsAbierta = false;
+      this.listaCupsCompleta = false;
     },
     AddAntec(tipo, cups, cantidad, frecuencia) {
+      if (!cups || this.cupsAgregados.has(String(cups.codigo || ""))) return;
       let item = {
         tipo: tipo,
         cups: cups,
@@ -52,6 +68,8 @@ export default {
     limpiarCampos() {
       this.cupsSeleccionado = null;
       this.busquedaCUPS = "";
+      this.listaCupsAbierta = false;
+      this.listaCupsCompleta = false;
       this.cantidad = "";
       this.frecuencia = "";
     },
@@ -79,20 +97,25 @@ export default {
     listaCups() {
       return Array.isArray(this.Cups) ? this.Cups : [];
     },
+    cupsAgregados() {
+      return new Set(this.NewAntec.map((item) => String(item.cups?.codigo || "")));
+    },
+    disponiblesCups() {
+      return this.listaCups.filter((item) => !this.cupsAgregados.has(String(item.codigo || "")));
+    },
     resultadosCUPS() {
+      if (!this.listaCupsAbierta) return [];
+      if (this.listaCupsCompleta) return this.disponiblesCups;
       const termino = this.busquedaCUPS.trim().toLowerCase();
-      const coinciden = this.listaCups.filter((item) => {
-        if (!termino) return true;
-        return `${item.codigo || ""} ${item.descripcion || ""}`.toLowerCase().includes(termino);
-      });
-      return coinciden.slice(0, 40);
+      if (termino.length < 3) return [];
+      return this.disponiblesCups.filter((item) => `${item.codigo || ""} ${item.descripcion || ""}`.toLowerCase().includes(termino)).slice(0, 40);
     },
     estadoCUPS() {
-      const total = this.listaCups.length;
-      if (!total) return this.catalogoAviso || "No hay CUPS cargados. Créalos en Configuración.";
-      if (this.busquedaCUPS.trim() && !this.resultadosCUPS.length) return "Ningún CUPS coincide con esa búsqueda.";
-      if (this.resultadosCUPS.length < total) return `Mostrando ${this.resultadosCUPS.length} de ${total} CUPS cargados en Configuración.`;
-      return `${total} CUPS cargados desde Configuración.`;
+      const termino = this.busquedaCUPS.trim();
+      if (!this.listaCups.length) return this.catalogoAviso || "No hay CUPS cargados. Créalos en Configuración.";
+      if (!this.disponiblesCups.length) return "Los CUPS de este catálogo ya están en la orden.";
+      if (this.listaCupsAbierta && termino.length >= 3 && !this.resultadosCUPS.length) return "Ningún CUPS disponible coincide.";
+      return "";
     },
   },
 };
@@ -113,54 +136,45 @@ export default {
     </h2>
     <div id="panelsStayOpen-collapse13" class="accordion-collapse collapse">
       <div class="accordion-body">
-        <div class="container">
-          <div class="row mt-3">
-            <div class="col-12">
-              <div class="hc-catalogo">
+        <div class="hc-bloque">
+          <div class="hc-catalogo">
+            <div class="hc-cups-controles">
+              <div class="hc-campo">
                 <label for="cups-buscar">CUPS</label>
                 <input
                   id="cups-buscar"
                   name="cups"
                   type="search"
                   class="form-control form-control-sm"
-                  list="cups-opciones"
                   v-model="busquedaCUPS"
                   autocomplete="off"
-                  @input="elegirCUPS"
-                  @change="elegirCUPS"
+                  @input="alEscribirCUPS"
+                  @keydown.down.prevent="abrirListaCUPS"
                 />
-                <datalist id="cups-opciones">
-                  <option v-for="item in resultadosCUPS" :key="item.codigo" :value="etiqueta(item)"></option>
-                </datalist>
-                <p class="hc-catalogo-estado">{{ estadoCUPS }}</p>
+                <p v-if="estadoCUPS" class="hc-catalogo-estado">{{ estadoCUPS }}</p>
                 <ul v-if="resultadosCUPS.length" class="hc-catalogo-lista">
                   <li v-for="item in resultadosCUPS" :key="item.codigo">
-                    <button
-                      type="button"
-                      :aria-pressed="cupsSeleccionado && cupsSeleccionado.codigo === item.codigo"
-                      @click="seleccionarCUPS(item)"
-                    >
+                    <button type="button" @click="seleccionarCUPS(item)">
                       {{ item.codigo }} — {{ item.descripcion }}
                     </button>
                   </li>
                 </ul>
               </div>
-            </div>
-            <div class="col-4 col-md-3">
-              <label for="cups-cantidad">Cantidad</label>
-              <input id="cups-cantidad" name="cantidad" type="number" class="form-control" v-model="cantidad" />
-            </div>
-            <div class="col-4 col-md-3">
-              <label for="cups-frecuencia">Frecuencia (días)</label>
-              <input id="cups-frecuencia" name="frecuencia" type="number" class="form-control" v-model="frecuencia" />
-            </div>
-            <div class="col-4 col-md-3">
+              <div class="hc-campo">
+                <label for="cups-cantidad">Cantidad</label>
+                <input id="cups-cantidad" name="cantidad" type="number" min="1" class="form-control form-control-sm" v-model="cantidad" />
+              </div>
+              <div class="hc-campo">
+                <label for="cups-frecuencia">Frecuencia (días)</label>
+                <input id="cups-frecuencia" name="frecuencia" type="number" min="1" class="form-control form-control-sm" v-model="frecuencia" />
+              </div>
               <button
-                class="btn btn-warning"
+                type="button"
+                class="btn btn-warning btn-sm"
                 @click="AddAntec('orden_medica', cupsSeleccionado, cantidad, frecuencia)"
                 :disabled="!cupsSeleccionado"
               >
-                agregar
+                Agregar
               </button>
             </div>
           </div>
@@ -182,7 +196,7 @@ export default {
                 <td>{{ item.cantidad }}</td>
                 <td>{{ item.frecuencia }}</td>
                 <td>
-                  <button class="btn btn-danger" @click="eliminarOrden(index)">
+                  <button type="button" class="btn btn-outline-secondary btn-sm" aria-label="Quitar" @click="eliminarOrden(index)">
                     <i class="bi bi-trash-fill"></i>
                   </button>
                 </td>
@@ -198,9 +212,34 @@ export default {
 </template>
 
 <style>
+.hc-bloque {
+  container: hc-bloque / inline-size;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.hc-campo {
+  display: grid;
+  gap: 0.12rem;
+  min-inline-size: 0;
+}
+
+.hc-cups-controles {
+  display: grid;
+  gap: 0.3rem;
+  align-items: start;
+}
+
+@container hc-bloque (inline-size >= 40rem) {
+  .hc-cups-controles {
+    grid-template-columns: minmax(0, 1.6fr) 6.5rem 8.5rem auto;
+  }
+}
+
 .hc-catalogo {
   display: grid;
   gap: 0.25rem;
+  position: relative;
 }
 
 .hc-catalogo label,

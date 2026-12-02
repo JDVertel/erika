@@ -4,6 +4,7 @@ import {
   PUBLIC_ROUTE_NAMES,
   getCachedUserProfile,
   hasModuleAccess,
+  perfilDebeCambiarClave,
 } from "@/security/accessControl";
 //aplicacion
 import Home from "./../views/home.vue";
@@ -22,10 +23,12 @@ import buscar_hc from "./../components/hc/buscar_hc.vue";
 import login from "./../views/login.vue";
 //dashboard
 import dashboardUsers from "./../components/dashboard/users/index.vue";
+import pacientesAdmin from "./../components/dashboard/pacientes/index.vue";
 //quienesomos
 import quienes_somos from "./../components/quienes_somos/index.vue";
 import parametros from "./../components/parametros/index.vue";
 import reservas from "./../components/agendas/reservas/rcitas.vue";
+import reservasVirtuales from "./../components/agendas/reservas/virtuales.vue";
 import ventas from "./../components/vitrina/ventas.vue";
 import inventario from "./../components/vitrina/inventario.vue";
 import profesional from "./../components/profesional/index.vue";
@@ -35,6 +38,7 @@ const routes = [
 
   //home
   { path: "/", name: "home", component: Home },
+  { path: "/reservas-virtuales", name: "reservasVirtuales", component: reservasVirtuales },
   /* --------------------------------------------------------------- */
   //profesionales
   {
@@ -46,6 +50,7 @@ const routes = [
   /* -------------------------------------------------------------------------------- */
   //usuarios -----
   { path: "/dashboard/usuarios", component: dashboardUsers, name: "dashboardUsuarios", meta: { requiresAuth: true, moduleKey: "users_admin" } },
+  { path: "/pacientes", component: pacientesAdmin, name: "pacientesAdmin", meta: { requiresAuth: true, moduleKey: "pacientes" } },
   /* ------------- */
   // agendas
   { path: "/agendas", component: Agendas, name: "agendas", meta: { requiresAuth: true, moduleKey: "agendas" } },
@@ -102,7 +107,7 @@ const router = createRouter({
 
 router.beforeEach((to) => {
   const profile = getCachedUserProfile();
-  if (hasAuthSession() && profile?.debeCambiarClave && to.name !== "cuenta" && to.name !== "login") {
+  if (hasAuthSession() && perfilDebeCambiarClave(profile) && to.name !== "cuenta") {
     return { name: "cuenta" };
   }
 

@@ -12,8 +12,8 @@ const DEFAULTS = {
   colorTexto: "#1e2a26",
   colorTitulo: "#1b6b57",
   fuente: "Source Sans 3",
-  tamano: "16",
-  tamanoTitulo: "28",
+  tamano: "15",
+  tamanoTitulo: "22",
   logoMenu: "",
   logoLogin: "",
   fondoPortada: "",
@@ -21,7 +21,7 @@ const DEFAULTS = {
   opacidadVelo: "40",
   colorTituloPortada: "#ffffff",
   colorMenu: "#ffffff",
-  tamanoMenu: "16",
+  tamanoMenu: "14",
   degradado: [],
   sombraTitulos: 1,
   tituloPestana: "OrtoRehabVertel",
@@ -114,7 +114,7 @@ async function ensureColumns() {
     await pool.query("ALTER TABLE apariencia ADD COLUMN color_titulo VARCHAR(20) NOT NULL DEFAULT '#1b6b57'");
   }
   if (!names.has("tamano_titulo")) {
-    await pool.query("ALTER TABLE apariencia ADD COLUMN tamano_titulo VARCHAR(20) NOT NULL DEFAULT '28'");
+    await pool.query("ALTER TABLE apariencia ADD COLUMN tamano_titulo VARCHAR(20) NOT NULL DEFAULT '22'");
   }
   if (!names.has("fondo_portada")) {
     await pool.query("ALTER TABLE apariencia ADD COLUMN fondo_portada TEXT NULL");
@@ -132,7 +132,7 @@ async function ensureColumns() {
     await pool.query("ALTER TABLE apariencia ADD COLUMN color_menu VARCHAR(20) NOT NULL DEFAULT '#ffffff'");
   }
   if (!names.has("tamano_menu")) {
-    await pool.query("ALTER TABLE apariencia ADD COLUMN tamano_menu VARCHAR(20) NOT NULL DEFAULT '16'");
+    await pool.query("ALTER TABLE apariencia ADD COLUMN tamano_menu VARCHAR(20) NOT NULL DEFAULT '14'");
   }
   if (!names.has("degradado")) {
     await pool.query("ALTER TABLE apariencia ADD COLUMN degradado TEXT NULL");

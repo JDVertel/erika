@@ -3,13 +3,25 @@ import axios from "axios";
 import { apiBaseUrl, authHeaders, uploadImage } from "@/api/session";
 import localApi from "@/api/localApi";
 import { textoDisclaimer } from "@/components/hc/disclaimer";
+import HcConfig from "./HcConfig.vue";
 import { apariencia, FUENTES, PALETAS, applyTheme, loadTheme, saveTheme, listaFondos, esVideoPortada } from "@/theme";
 import {
     mapActions,
     mapState
 } from "vuex";
 export default {
+    components: { HcConfig },
     data: () => ({
+        seccionConfig: "empresa",
+        seccionesConfig: [
+            { id: "empresa", titulo: "Empresa", desc: "Identificación y logo", icono: "bi-building" },
+            { id: "pagina", titulo: "Contenido del sitio", desc: "Textos de la página pública", icono: "bi-file-earmark-text" },
+            { id: "apariencia", titulo: "Apariencia", desc: "Colores, tamaños y portada", icono: "bi-palette" },
+            { id: "pestana", titulo: "Pestaña", desc: "Nombre e icono del navegador", icono: "bi-window" },
+            { id: "catalogos", titulo: "Catálogos clínicos", desc: "CIE-10, CUPS y CUMS", icono: "bi-journal-medical" },
+            { id: "hc", titulo: "Historia clínica", desc: "Tipos y secciones", icono: "bi-clipboard2-pulse" },
+            { id: "disclaimer", titulo: "Aviso legal", desc: "Texto al entregar la HC", icono: "bi-shield-check" },
+        ],
         logo: "",
         fuentes: FUENTES,
         paletas: PALETAS,
@@ -110,6 +122,11 @@ export default {
     /* --------------------------------------------------------------------------------------------------- */
 
     methods: {
+        elegirSeccionConfig(id, evento) {
+            this.seccionConfig = id;
+            // En celular la barra es horizontal: mantiene visible la sección elegida.
+            evento?.currentTarget?.scrollIntoView({ block: "nearest", inline: "nearest" });
+        },
         /*   mapactions   */
         ...mapActions("Auth", [
             "Action_createDataEmpresa",
@@ -741,7 +758,7 @@ export default {
             this.mensajeDisclaimer = "";
             try {
                 await localApi.put(`/datos_empresa/${empresa.id}.json`, {
-                    disclaimer: textoDisclaimer(this.disclaimerForm),
+                    disclaimer: { texto: textoDisclaimer(this.disclaimerForm) },
                 });
                 await this.getDataIPSbyParam(this.paramsEmpresa);
                 this.mensajeDisclaimer = "El disclaimer quedó guardado y ya sale en la historia clínica.";
@@ -853,625 +870,665 @@ export default {
 </script>
 
 <template>
-<div>
-    <h2>Configuracion de App</h2>
+  <div class="cfg">
+    <header class="cfg-cabecera">
+      <div>
+        <h1>Configuración</h1>
+        <p>Datos de la empresa, contenido del sitio, apariencia y parámetros clínicos.</p>
+      </div>
+    </header>
 
-    <div class="container-fluid">
-        <div class="accordion  accordion-flush" id="accordionExample">
-            <div class="accordion-item">
-                <h2 class="accordion-header">
-                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseThree" aria-expanded="false" aria-controls="collapseThree">
-                        Datos Empresa
-                    </button>
-                </h2>
-                <div id="collapseThree" class="accordion-collapse collapse" data-bs-parent="#accordionExample">
-                    <div class="accordion-body">
-                        <div class="container-fluid">
-                            <div class="row">
-                                <div class="container" v-if="stateEmpresa == 'ver'">
-                                    <div class="row">
-                                        <div class="col-12 col-md-9 mb-2">
-                                            <div class="row" v-for="(item, index) in DataEmpresa" :key="index">
-                                                <div class="col-6"><strong>Nombre IPS: </strong>{{ item.nombre }}
-                                                </div>
-                                                <div class="col-6"><strong>Nit:</strong>{{ item.nit }}</div>
-                                                <div class="col-12"><strong>Descripcion:</strong>{{ item.desc }}</div>
-                                                <div class="col-6"><strong>Celular:</strong>{{ item.celular }}</div>
-                                                <div class="col-6"><strong>Wsp:</strong>{{ item.wsp }}</div>
-                                                <div class="col-6"><strong>Direccion:</strong>{{ item.direccion }}
-                                                </div>
-                                                <div class="col-6" style="display: none;">
-                                                    <strong>ID:</strong>{{ item.id }}</div>
-                                            </div>
-                                        </div>
+    <div class="cfg-layout">
+      <nav class="cfg-nav" aria-label="Secciones de configuración">
+        <ul>
+          <li v-for="item in seccionesConfig" :key="item.id">
+            <button
+              type="button"
+              class="cfg-nav-item"
+              :aria-current="seccionConfig === item.id ? 'page' : undefined"
+              @click="elegirSeccionConfig(item.id, $event)"
+            >
+              <i :class="['bi', item.icono]" aria-hidden="true"></i>
+              <span class="cfg-nav-texto">
+                <span class="cfg-nav-titulo">{{ item.titulo }}</span>
+                <span class="cfg-nav-desc">{{ item.desc }}</span>
+              </span>
+            </button>
+          </li>
+        </ul>
+      </nav>
 
-                                        <div class="col-12 col-md-3 mb-2">
-                                            <p> <strong>Logo de la empresa</strong></p>
-                                            <div v-for="(item, index) in DataEmpresa" :key="index">
-                                                <img :src="item.logo" :alt="`Logo de ${item.nombre}`" class="empresa-logo" :style="{ '--tamano-logo': tamanoLogoCss(item.tamanoLogo), '--relleno-logo': rellenoLogoCss(item.paddingLogo) }" />
-                                            </div>
-
-                                            <br>
-                                            <button type="button" class="btn btn-warning btn-sm" @click="CargarParaActualizarEmpresa()">
-                                                Actualizar Datos Empresa
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                </div>
-                                <!-- ------------------------------------------------------------------------------------------------------------------------------------ -->
-                                <div class="container" v-if="stateEmpresa == 'crear' || stateEmpresa == 'editar'">
-                                    <form class="empresa-form" aria-labelledby="empresa-form-titulo" @submit.prevent="guardarEmpresa">
-                                    <h3 id="empresa-form-titulo" class="visually-hidden">Datos de la empresa</h3>
-                                    <div class="col-12 col-md-10">
-                                        <div class="row">
-                                            <div class="col-12 col-md-6">
-                                                <div class="input-group mb-3">
-                                                    <span class="input-group-text" id="basic-addon1">Nombre
-                                                        Ips</span>
-                                                    <input type="text" class="form-control" id="emp_nombreips" name="emp_nombreips" placeholder="Sin datos" aria-label="nombreips" aria-describedby="basic-addon1" v-model="nombreips" />
-                                                </div>
-                                            </div>
-                                            <div class="col-12 col-md-6">
-                                                <div class="input-group mb-3">
-                                                    <span class="input-group-text" id="basic-addon1">Nit</span>
-                                                    <input type="text" class="form-control" id="emp_nit" name="emp_nit" placeholder="Sin datos" aria-label="nit" aria-describedby="basic-addon1" v-model="nit" />
-                                                </div>
-                                            </div>
-                                            <div class="col-12">
-                                                <div class="input-group mb-3">
-                                                    <span class="input-group-text" id="basic-addon1">Descripcion</span>
-                                                    <textarea class="form-control" id="emp_desc" name="emp_desc" v-model="desc"></textarea>
-                                                    </div>
-                                                </div>
-                                                <div class="col-12 col-md-6">
-                                                    <div class="input-group mb-3">
-                                                        <span class="input-group-text" id="basic-addon1"> Celular</span>
-                                                        <input type="number" class="form-control" id="emp_celular" name="emp_celular"
-                                                            placeholder="Sin datos" aria-label="cel"
-                                                            aria-describedby="basic-addon1" v-model="cel" />
-                                                    </div>
-                                                </div>
-                                                <div class="col-12 col-md-6">
-                                                    <div class="input-group mb-3">
-                                                        <span class="input-group-text" id="basic-addon1">WhatsApp</span>
-                                                        <input type="number" class="form-control" id="emp_whatsapp" name="emp_whatsapp"
-                                                            placeholder="Sin datos" aria-label="wsp"
-                                                            aria-describedby="basic-addon1" v-model="wsp" />
-                                                    </div>
-                                                </div>
-                                                <div class="col-12 col-md-6">
-                                                    <div class="input-group mb-3">
-                                                        <span class="input-group-text"
-                                                            id="basic-addon1">Direccion</span>
-                                                        <input type="text" class="form-control" id="emp_direccion" name="emp_direccion" placeholder="Sin datos"
-                                                            aria-label="direccion" aria-describedby="basic-addon1"
-                                                            v-model="direccion" />
-                                                    </div>
-                                                </div>
-                                                <div class="col-12 col-md-6" style="display: none;">
-                                                    <div class="input-group mb-3">
-                                                        <span class="input-group-text" id="basic-addon1">Id_e</span>
-                                                        <input type="text" class="form-control" id="emp_id" name="emp_id" placeholder="Sin datos"
-                                                            aria-label="direccion" aria-describedby="basic-addon1"
-                                                            v-model="id_E" />
-                                                    </div>
-                                                </div>
-                                                <div class="col-12 col-md-6" style="display: none;">
-                                                    <div class="input-group mb-3">
-                                                        <span class="input-group-text" id="basic-addon1">URL Logo</span>
-                                                        <input type="text" class="form-control" id="emp_url_logo" name="emp_url_logo" placeholder="Sin datos"
-                                                            aria-label="direccion" aria-describedby="basic-addon1"
-                                                            v-model="url_logo" />
-                                                    </div>
-                                                </div>
-                                                <div class="col-12">
-                                                    <fieldset class="empresa-logo-grupo">
-                                                        <legend>Logo</legend>
-                                                        <div class="empresa-logo-campo">
-                                                            <label for="logo-empresa">Imagen</label>
-                                                            <input id="logo-empresa" name="logo" class="form-control" type="file" accept="image/png,image/jpeg,image/webp" @change="onSelectImage_s" />
-                                                        </div>
-                                                        <div class="empresa-logo-campo">
-                                                            <label for="tamano-logo">Tamaño al presentarse</label>
-                                                            <input id="tamano-logo" name="tamanoLogo" class="form-control" type="number" min="48" step="1" inputmode="numeric" v-model.number="tamanoLogo" aria-describedby="tamano-logo-ayuda" />
-                                                            <p id="tamano-logo-ayuda">Ancho en píxeles. El mínimo es 48 y no hay máximo.</p>
-                                                        </div>
-                                                        <div class="empresa-logo-campo">
-                                                            <label for="relleno-logo">Relleno alrededor</label>
-                                                            <input id="relleno-logo" name="paddingLogo" class="form-control" type="number" min="0" max="80" step="1" inputmode="numeric" v-model.number="paddingLogo" aria-describedby="relleno-logo-ayuda" />
-                                                            <p id="relleno-logo-ayuda">Espacio alrededor del logo, de 0 a 80 píxeles.</p>
-                                                        </div>
-                                                    </fieldset>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div class="col-12 col-md-2">
-                                            <div class="row">
-                                                <div class="col" v-if="vistaLogo">
-                                                    <img :src="vistaLogo" class="empresa-logo" alt="Vista previa del logo" :style="estiloLogo" />
-                                                </div>
-
-                                                <div class="col">
-                                                    <button type="submit" class="btn btn-warning btn-sm" :disabled="guardandoEmpresa">
-                                                        {{ stateEmpresa == 'crear' ? 'Crear' : 'Actualizar' }}
-                                                    </button>
-                                                </div>
-                                            </div>
-                                            <br />
-                                        </div>
-                                    </form>
-                                </div>
-
-                            </div>
-                        </div>
-                    </div>
-                </div>
+      <main class="cfg-panel">
+        <!-- Empresa -->
+        <section v-show="seccionConfig === 'empresa'" class="cfg-seccion" aria-labelledby="cfg-t-empresa">
+          <header class="cfg-seccion-cabeza">
+            <div>
+              <h2 id="cfg-t-empresa">Datos de la empresa</h2>
+              <p>Identificación, contacto y logo de la IPS.</p>
             </div>
-                <!-- ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ -->
-                <div class="accordion-item">
-                    <h2 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
-                            data-bs-target="#collapse4" aria-expanded="false" aria-controls="collapse4">
-                            Personalizar Informacion de Pagina
-                        </button>
-                    </h2>
-                    <div id="collapse4" class="accordion-collapse collapse" data-bs-parent="#accordionExample">
-                        <div class="accordion-body">
+            <button v-if="stateEmpresa == 'ver'" type="button" class="btn btn-primary btn-sm" @click="CargarParaActualizarEmpresa()">
+              <i class="bi bi-pencil" aria-hidden="true"></i> Editar datos
+            </button>
+          </header>
 
-                            <div class="container" v-if="statePagina == 'ver'">
+          <div v-if="stateEmpresa == 'ver'" class="cfg-card">
+            <div v-for="(item, index) in DataEmpresa" :key="index" class="cfg-empresa">
+              <img :src="item.logo" :alt="`Logo de ${item.nombre}`" class="empresa-logo" :style="{ '--tamano-logo': tamanoLogoCss(item.tamanoLogo), '--relleno-logo': rellenoLogoCss(item.paddingLogo) }" />
+              <dl class="cfg-datos">
+                <div><dt>Nombre de la IPS</dt><dd>{{ item.nombre || "—" }}</dd></div>
+                <div><dt>NIT</dt><dd>{{ item.nit || "—" }}</dd></div>
+                <div><dt>Celular</dt><dd>{{ item.celular || "—" }}</dd></div>
+                <div><dt>WhatsApp</dt><dd>{{ item.wsp || "—" }}</dd></div>
+                <div class="cfg-ancho"><dt>Dirección</dt><dd>{{ item.direccion || "—" }}</dd></div>
+                <div class="cfg-ancho"><dt>Descripción</dt><dd>{{ item.desc || "—" }}</dd></div>
+              </dl>
+            </div>
+          </div>
 
-                                <button type="button" class="btn btn-warning btn-sm mb-3"
-                                    @click="CargarParaActualizarPagina()">
-                                    Actualizar Datos Pagina
-                                </button>
+          <form v-if="stateEmpresa == 'crear' || stateEmpresa == 'editar'" class="cfg-card empresa-form" aria-labelledby="cfg-t-empresa" @submit.prevent="guardarEmpresa">
+            <div class="cfg-grid">
+              <div class="cfg-campo">
+                <label for="emp_nombreips">Nombre de la IPS</label>
+                <input id="emp_nombreips" name="emp_nombreips" type="text" class="form-control" placeholder="Sin datos" v-model="nombreips" />
+              </div>
+              <div class="cfg-campo">
+                <label for="emp_nit">NIT</label>
+                <input id="emp_nit" name="emp_nit" type="text" class="form-control" placeholder="Sin datos" v-model="nit" />
+              </div>
+              <div class="cfg-campo">
+                <label for="emp_celular">Celular</label>
+                <input id="emp_celular" name="emp_celular" type="number" class="form-control" placeholder="Sin datos" v-model="cel" />
+              </div>
+              <div class="cfg-campo">
+                <label for="emp_whatsapp">WhatsApp</label>
+                <input id="emp_whatsapp" name="emp_whatsapp" type="number" class="form-control" placeholder="Sin datos" v-model="wsp" />
+              </div>
+              <div class="cfg-campo cfg-ancho">
+                <label for="emp_direccion">Dirección</label>
+                <input id="emp_direccion" name="emp_direccion" type="text" class="form-control" placeholder="Sin datos" v-model="direccion" />
+              </div>
+              <div class="cfg-campo cfg-ancho">
+                <label for="emp_desc">Descripción</label>
+                <textarea id="emp_desc" name="emp_desc" class="form-control" v-model="desc"></textarea>
+              </div>
+              <input type="hidden" name="emp_id" v-model="id_E" />
+              <input type="hidden" name="emp_url_logo" v-model="url_logo" />
+            </div>
 
-                                <div class="row" v-for="(item, index) in DataPagina" :key="index">
-                                    <div class="col-12">
-                                        <strong>Slogan de la barra superior:</strong> {{ item.slogan }}
-                                    </div>
-                                    <div class="col-12 col-md-6">
-                                        <strong>Quienes Somos:</strong><br>
-                                        {{ item.quienessomos }}
-                                    </div>
+            <fieldset class="cfg-sub empresa-logo-grupo">
+              <legend>Logo</legend>
+              <div class="cfg-logo-fila">
+                <div class="cfg-grid">
+                  <div class="cfg-campo cfg-ancho">
+                    <label for="logo-empresa">Imagen</label>
+                    <input id="logo-empresa" name="logo" class="form-control" type="file" accept="image/png,image/jpeg,image/webp" @change="onSelectImage_s" />
+                  </div>
+                  <div class="cfg-campo">
+                    <label for="tamano-logo">Tamaño al presentarse</label>
+                    <input id="tamano-logo" name="tamanoLogo" class="form-control" type="number" min="48" step="1" inputmode="numeric" v-model.number="tamanoLogo" aria-describedby="tamano-logo-ayuda" />
+                    <p id="tamano-logo-ayuda" class="cfg-ayuda">Ancho en píxeles. Mínimo 48.</p>
+                  </div>
+                  <div class="cfg-campo">
+                    <label for="relleno-logo">Relleno alrededor</label>
+                    <input id="relleno-logo" name="paddingLogo" class="form-control" type="number" min="0" max="80" step="1" inputmode="numeric" v-model.number="paddingLogo" aria-describedby="relleno-logo-ayuda" />
+                    <p id="relleno-logo-ayuda" class="cfg-ayuda">De 0 a 80 píxeles.</p>
+                  </div>
+                </div>
+                <figure v-if="vistaLogo" class="cfg-logo-vista">
+                  <img :src="vistaLogo" class="empresa-logo" alt="Vista previa del logo" :style="estiloLogo" />
+                  <figcaption>Vista previa</figcaption>
+                </figure>
+              </div>
+            </fieldset>
 
-                                    <div class=" col-12 col-md-6"><strong>Mision:</strong> <br> {{ item.mision }} </div>
-                                    <hr>
+            <div class="cfg-acciones">
+              <button type="submit" class="btn btn-primary btn-sm" :disabled="guardandoEmpresa">
+                {{ guardandoEmpresa ? "Guardando…" : stateEmpresa == 'crear' ? 'Crear empresa' : 'Guardar cambios' }}
+              </button>
+            </div>
+          </form>
+        </section>
 
-                                    <div class="col-12 col-md-6"> <strong>Vision:</strong> <br> {{ item.vision }}</div>
+        <!-- Contenido del sitio -->
+        <section v-show="seccionConfig === 'pagina'" class="cfg-seccion" aria-labelledby="cfg-t-pagina">
+          <header class="cfg-seccion-cabeza">
+            <div>
+              <h2 id="cfg-t-pagina">Contenido del sitio</h2>
+              <p>Textos que se muestran en la página pública.</p>
+            </div>
+            <button v-if="statePagina == 'ver'" type="button" class="btn btn-primary btn-sm" @click="CargarParaActualizarPagina()">
+              <i class="bi bi-pencil" aria-hidden="true"></i> Editar contenido
+            </button>
+          </header>
 
-                                    <hr>
-                                    <div class="col-12 col-md-6"> <strong>Nuestros servicios:</strong> <br>
-                                        {{ item.nuestrosservicios }}</div>
+          <div v-if="statePagina == 'ver'" class="cfg-card">
+            <dl v-for="(item, index) in DataPagina" :key="index" class="cfg-datos cfg-datos-texto">
+              <div class="cfg-ancho"><dt>Slogan de la barra superior</dt><dd>{{ item.slogan || "—" }}</dd></div>
+              <div><dt>Quiénes somos</dt><dd>{{ item.quienessomos || "—" }}</dd></div>
+              <div><dt>Misión</dt><dd>{{ item.mision || "—" }}</dd></div>
+              <div><dt>Visión</dt><dd>{{ item.vision || "—" }}</dd></div>
+              <div><dt>Nuestros servicios</dt><dd>{{ item.nuestrosservicios || "—" }}</dd></div>
+              <div><dt>Nuestros servicios (leer más)</dt><dd>{{ item.nuestrosservicios_lm || "—" }}</dd></div>
+              <div><dt>Clases y rutinas</dt><dd>{{ item.clasesrutinas || "—" }}</dd></div>
+              <div><dt>Clases y rutinas (leer más)</dt><dd>{{ item.clasesrutinas_lm || "—" }}</dd></div>
+              <div><dt>Tienda online</dt><dd>{{ item.tiendaonline || "—" }}</dd></div>
+              <div><dt>Tienda online (leer más)</dt><dd>{{ item.tiendaonline_lm || "—" }}</dd></div>
+            </dl>
+          </div>
 
-                                    <hr>
-                                    <div class="col-12 col-md-6"> <strong>Nuestros servicios LM</strong> <br>
-                                        {{ item.nuestrosservicios_lm }}</div>
+          <form v-if="statePagina == 'crear' || statePagina == 'editar'" class="cfg-card" aria-labelledby="cfg-t-pagina" @submit.prevent="statePagina == 'editar' ? Update_datosPagina() : Create_datosPagina()">
+            <div class="cfg-grid">
+              <div class="cfg-campo cfg-ancho">
+                <label for="pag-slogan">Slogan de la barra superior</label>
+                <input id="pag-slogan" name="slogan" class="form-control" type="text" maxlength="180" v-model="slogan" />
+              </div>
+            <div class="cfg-campo">
+              <label for="pag_quienessomos">Quiénes somos</label>
+              <textarea id="pag_quienessomos" name="pag_quienessomos" class="form-control" placeholder="Sin datos" v-model="quienessomos"></textarea>
+            </div>
+            <div class="cfg-campo">
+              <label for="pag_mision">Misión</label>
+              <textarea id="pag_mision" name="pag_mision" class="form-control" placeholder="Sin datos" v-model="mision"></textarea>
+            </div>
+            <div class="cfg-campo">
+              <label for="pag_vision">Visión</label>
+              <textarea id="pag_vision" name="pag_vision" class="form-control" placeholder="Sin datos" v-model="vision"></textarea>
+            </div>
+            <div class="cfg-campo">
+              <label for="pag_servicios">Nuestros servicios</label>
+              <textarea id="pag_servicios" name="pag_servicios" class="form-control" placeholder="Sin datos" v-model="nuestrosservicios"></textarea>
+            </div>
+            <div class="cfg-campo">
+              <label for="pag_servicios_lm">Nuestros servicios (leer más)</label>
+              <textarea id="pag_servicios_lm" name="pag_servicios_lm" class="form-control" placeholder="Sin datos" v-model="nuestrosservicios_lm"></textarea>
+            </div>
+            <div class="cfg-campo">
+              <label for="pag_clases">Clases y rutinas</label>
+              <textarea id="pag_clases" name="pag_clases" class="form-control" placeholder="Sin datos" v-model="clasesrutinas"></textarea>
+            </div>
+            <div class="cfg-campo">
+              <label for="pag_clases_lm">Clases y rutinas (leer más)</label>
+              <textarea id="pag_clases_lm" name="pag_clases_lm" class="form-control" placeholder="Sin datos" v-model="clasesrutinas_lm"></textarea>
+            </div>
+            <div class="cfg-campo">
+              <label for="pag_tienda">Tienda online</label>
+              <textarea id="pag_tienda" name="pag_tienda" class="form-control" placeholder="Sin datos" v-model="tiendaonline"></textarea>
+            </div>
+            <div class="cfg-campo">
+              <label for="pag_tienda_lm">Tienda online (leer más)</label>
+              <textarea id="pag_tienda_lm" name="pag_tienda_lm" class="form-control" placeholder="Sin datos" v-model="tiendaonline_lm"></textarea>
+            </div>
+              <input type="hidden" name="pag_id" v-model="id_P" />
+            </div>
+            <div class="cfg-acciones">
+              <button type="submit" class="btn btn-primary btn-sm">
+                {{ statePagina == 'editar' ? 'Guardar cambios' : 'Crear contenido' }}
+              </button>
+            </div>
+          </form>
+        </section>
 
-                                    <hr>
-                                    <div class="col-12 col-md-6"> <strong>Clases y rutinas</strong> <br>
-                                        {{ item.clasesrutinas }}</div>
+        <!-- Apariencia -->
+        <form v-show="seccionConfig === 'apariencia'" class="cfg-seccion apariencia-panel" aria-labelledby="cfg-t-apariencia" @submit.prevent="guardarApariencia">
+          <header class="cfg-seccion-cabeza cfg-seccion-fija">
+            <div>
+              <h2 id="cfg-t-apariencia">Apariencia</h2>
+              <p>Colores, tipografía, tamaños, portada y logos.</p>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm" :disabled="guardandoApariencia">
+              <i class="bi bi-check2" aria-hidden="true"></i> {{ guardandoApariencia ? "Guardando…" : "Guardar apariencia" }}
+            </button>
+          </header>
+          <div class="apariencia-grupos">
+              <fieldset>
+                  <legend>Estilos</legend>
+                  <p class="apariencia-ayuda">Cada estilo trae sus colores y su fondo. Se aplican al guardar.</p>
+                  <div class="paletas">
+                      <div v-for="paleta in paletas" :key="paleta.id" class="paleta">
+                          <input :id="`paleta-${paleta.id}`" type="radio" name="paleta-base" :value="paleta.id" v-model="paletaElegida" @change="aplicarPaleta(paleta)" />
+                          <label :for="`paleta-${paleta.id}`">
+                              <span class="paleta-muestra" :style="{ background: muestraPaleta(paleta) }" aria-hidden="true"></span>
+                              {{ paleta.nombre }}
+                          </label>
+                      </div>
+                  </div>
+              </fieldset>
 
-                                    <hr>
-                                    <div class="col-12 col-md-6"> <strong>Clases y rutinas LM </strong><br>
-                                        {{ item.clasesrutinas_lm }}</div>
+              <fieldset>
+                  <legend>Texto</legend>
+                  <div class="apariencia-campos">
+                      <div class="apariencia-campo">
+                          <label for="fuente-ui">Fuente</label>
+                          <select id="fuente-ui" class="form-select form-select-sm" v-model="aparienciaForm.fuente" :style="{ fontFamily: familiaFuente(aparienciaForm.fuente) }">
+                              <option v-for="fuente in fuentes" :key="fuente.id" :value="fuente.id" :style="{ fontFamily: familiaFuente(fuente.id) }">{{ fuente.label }}</option>
+                          </select>
+                          <p class="fuente-muestra" :style="{ fontFamily: familiaFuente(aparienciaForm.fuente) }">{{ aparienciaForm.fuente }}</p>
+                      </div>
+                      <div class="apariencia-campo">
+                          <label for="tamano-titulo">Tamaño de los títulos</label>
+                          <input id="tamano-titulo" name="tamanoTitulo" class="form-control" type="number" min="16" max="40" step="1" inputmode="numeric" v-model.number="aparienciaForm.tamanoTitulo" aria-describedby="tamano-titulo-ayuda" />
+                          <p id="tamano-titulo-ayuda" class="apariencia-ayuda">Tamaño del título principal de cada página. Subtítulos y títulos de ventanas bajan en proporción. Recomendado: 22.</p>
+                      </div>
+                      <div class="apariencia-campo">
+                          <label for="tamano-ui">Tamaño de los textos</label>
+                          <input id="tamano-ui" name="tamano" class="form-control" type="number" min="13" max="20" step="1" inputmode="numeric" v-model.number="aparienciaForm.tamano" aria-describedby="tamano-ui-ayuda" />
+                          <p id="tamano-ui-ayuda" class="apariencia-ayuda">Escala toda la interfaz: textos, botones, tablas y ventanas modales. Recomendado: 15.</p>
+                      </div>
+                      <div class="apariencia-campo">
+                          <label for="tamano-menu">Tamaño del menú lateral</label>
+                          <input id="tamano-menu" name="tamanoMenu" class="form-control" type="number" min="12" max="20" step="1" inputmode="numeric" v-model.number="aparienciaForm.tamanoMenu" aria-describedby="tamano-menu-ayuda" />
+                          <p id="tamano-menu-ayuda" class="apariencia-ayuda">Escala el menú completo: ancho, opciones e iconos. Recomendado: 14.</p>
+                      </div>
+                      <div class="apariencia-campo">
+                          <label for="segundos-imagen">Segundos de cada imagen</label>
+                          <input id="segundos-imagen" name="segundosImagen" class="form-control" type="number" min="2" max="60" step="1" inputmode="numeric" v-model.number="aparienciaForm.segundosImagen" />
+                          <p class="apariencia-ayuda">Cada foto permanece ese tiempo y luego se desvanece hacia la siguiente.</p>
+                      </div>
+                  </div>
+              </fieldset>
 
-                                    <hr>
-                                    <div class="col-12 col-md-6"> <strong>Tienda Online</strong> <br>
-                                        {{ item.tiendaonline }}</div>
+              <fieldset>
+                  <legend>Portada del inicio</legend>
+                  <div class="apariencia-campos">
+                      <div class="apariencia-campo">
+                          <label for="logo-menu">Logo del menú</label>
+                          <input id="logo-menu" class="form-control form-control-sm" type="file" accept="image/png,image/jpeg,image/webp" @change="elegirLogo($event, 'menu')" />
+                          <img v-if="previewMenu" :src="previewMenu" alt="Vista previa del logo del menú" class="apariencia-logo" />
+                      </div>
+                      <div class="apariencia-campo apariencia-campo-ancho">
+                          <label for="fondo-portada">Imágenes y videos</label>
+                          <input id="fondo-portada" class="form-control form-control-sm" type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple @change="elegirPortadas" />
+                          <p class="apariencia-ayuda">Se muestran al azar y cambian cada 10 segundos.</p>
+                          <ul class="portadas-lista">
+                              <li v-for="(url, indice) in portadasGuardadas" :key="url">
+                                  <video v-if="esVideo(url)" :src="url" muted playsinline preload="metadata"></video>
+                                  <img v-else :src="url" alt="" />
+                                  <button type="button" @click="quitarPortadaGuardada(indice)">Quitar</button>
+                              </li>
+                              <li v-for="(item, indice) in portadasNuevas" :key="item.preview">
+                                  <video v-if="item.video" :src="item.preview" muted playsinline preload="metadata"></video>
+                                  <img v-else :src="item.preview" alt="" />
+                                  <button type="button" @click="quitarPortadaNueva(indice)">Quitar</button>
+                              </li>
+                          </ul>
+                      </div>
+                  </div>
+              </fieldset>
 
-                                    <hr>
-                                    <div class="col-12 col-md-6"> <strong>Tienda Online LM</strong> <br>
-                                        {{ item.tiendaonline_lm }}</div>
-                                    <div class="col-12 col-md-6" style="display: none;"> <strong>id</strong> <br>
-                                        {{ item.id }}</div>
-                                </div>
+              <fieldset>
+                  <legend>Ingreso</legend>
+                  <div class="apariencia-campos">
+                      <div class="apariencia-campo apariencia-campo-ancho">
+                          <label for="logo-login">Logo de ingreso</label>
+                          <input id="logo-login" class="form-control form-control-sm" type="file" accept="image/png,image/jpeg,image/webp" @change="elegirLogo($event, 'login')" />
+                          <img v-if="previewLogin" :src="previewLogin" alt="Vista previa del logo de ingreso" class="apariencia-logo" />
+                      </div>
+                  </div>
+              </fieldset>
+          </div>
 
-                                <br>
-                                <br>
-                                <br>
-                            </div>
+          <h3 class="apariencia-subtitulo">Vista previa de tablas</h3>
+          <div class="table-shell" tabindex="0" role="region" aria-labelledby="preview-tabla">
+              <table style="--tabla-c1: 'Paciente'; --tabla-c2: 'Documento'; --tabla-c3: 'Estado'">
+                  <caption id="preview-tabla">Ejemplo de tabla con el estilo de la interfaz</caption>
+                  <thead>
+                      <tr>
+                          <th>Paciente</th>
+                          <th>Documento</th>
+                          <th>Estado</th>
+                      </tr>
+                  </thead>
+                  <tbody>
+                      <tr>
+                          <th>Ana Ruiz</th>
+                          <td>10203040</td>
+                          <td>Activo</td>
+                      </tr>
+                      <tr>
+                          <th>Luis Peña</th>
+                          <td>50607080</td>
+                          <td>En tratamiento</td>
+                      </tr>
+                  </tbody>
+              </table>
+          </div>
 
-                            <div class="container" v-if="statePagina == 'crear' || statePagina == 'editar'">
-                                <div class="row">
-                                    <div class="col-12">
-                                        <div class="slogan-campo">
-                                            <label for="pag-slogan">Slogan de la barra superior</label>
-                                            <input id="pag-slogan" name="slogan" class="form-control" type="text" maxlength="180" v-model="slogan" />
-                                        </div>
-                                    </div>
-                                    <div class="col-12 col-md-6">
-                                        <div class="input-group">
-                                            <span class="input-group-text">Quienes somos</span>
-                                            <textarea class="form-control" id="pag_quienessomos" name="pag_quienessomos" aria-label="With textarea"
-                                                placeholder="Sin datos" v-model="quienessomos"></textarea>
-                                                </div>
-                                            </div>
-                                            <div class="col-12 col-md-6">
-                                                <div class="input-group">
-                                                    <span class="input-group-text">Mision</span>
-                                                    <textarea class="form-control" id="pag_mision" name="pag_mision" aria-label="With textarea" placeholder="Sin datos" v-model="mision"></textarea>
-                                                </div>
-                                            </div>
-                                            <div class="col-12 col-md-6">
-                                                <div class="input-group">
-                                                    <span class="input-group-text">vision</span>
-                                                    <textarea class="form-control" id="pag_vision" name="pag_vision" aria-label="With textarea" placeholder="Sin datos" v-model="vision"></textarea>
-                                                </div>
-                                            </div>
-                                            <div class="col-12 col-md-6">
-                                                <div class="input-group">
-                                                    <span class="input-group-text">Nuestros Servicios </span>
-                                                    <textarea class="form-control" id="pag_servicios" name="pag_servicios" aria-label="With textarea" placeholder="Sin datos" v-model="nuestrosservicios"></textarea>
-                                                </div>
-                                            </div>
-                                            <div class="col-12 col-md-6">
-                                                <div class="input-group">
-                                                    <span class="input-group-text">Nuestros Servicios Lm</span>
-                                                    <textarea class="form-control" id="pag_servicios_lm" name="pag_servicios_lm" aria-label="With textarea" placeholder="Sin datos" v-model="nuestrosservicios_lm"></textarea>
-                                                </div>
-                                            </div>
-                                            <br />
-                                            <div class="col-12 col-md-6">
-                                                <div class="input-group">
-                                                    <span class="input-group-text">Clases Rutinas </span>
-                                                    <textarea class="form-control" id="pag_clases" name="pag_clases" aria-label="With textarea" placeholder="Sin datos" v-model="clasesrutinas"></textarea>
-                                                </div>
-                                            </div>
-                                            <div class="col-12 col-md-6">
-                                                <div class="input-group">
-                                                    <span class="input-group-text">Clases Rutinas Lm</span>
-                                                    <textarea class="form-control" id="pag_clases_lm" name="pag_clases_lm" aria-label="With textarea" placeholder="Sin datos" v-model="clasesrutinas_lm"></textarea>
-                                                </div>
-                                            </div>
-                                            <div class="col-12 col-md-6">
-                                                <div class="input-group">
-                                                    <span class="input-group-text">Tienda Online </span>
-                                                    <textarea class="form-control" id="pag_tienda" name="pag_tienda" aria-label="With textarea" placeholder="Sin datos" v-model="tiendaonline"></textarea>
-                                                </div>
-                                            </div>
-                                            <div class="col-12 col-md-6">
-                                                <div class="input-group">
-                                                    <span class="input-group-text">Tienda Online Lm</span>
-                                                    <textarea class="form-control" id="pag_tienda_lm" name="pag_tienda_lm" aria-label="With textarea" placeholder="Sin datos" v-model="tiendaonline_lm"></textarea>
-                                                </div>
-                                            </div>
+          <p v-if="mensajeApariencia" class="apariencia-mensaje">{{ mensajeApariencia }}</p>
+        </form>
 
-                                            <div class="col-12 col-md-6" style="display: none;">
-                                                <div class="input-group">
-                                                    <span class="input-group-text">id</span>
-                                                    <textarea class="form-control" id="pag_id" name="pag_id" aria-label="With textarea" placeholder="Sin datos" v-model="id_P"></textarea>
-                                                </div>
-                                            </div>
-                                            <div class="col-12 col-md-6">
-                                                <div class="container">
-                                                    <button type="button" class="btn btn-warning btn-sm" @click="Create_datosPagina()" v-if="stateEmpresa == 'crear'">
-                                                        Crear
-                                                    </button>
-                                                    <button type="button" class="btn btn-warning btn-sm" @click="Update_datosPagina()" v-if="statePagina == 'editar'">
-                                                        Actualizar
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
+        <!-- Pestaña -->
+        <form v-show="seccionConfig === 'pestana'" class="cfg-seccion pestana-panel" aria-labelledby="cfg-t-pestana" @submit.prevent="guardarPestana">
+          <header class="cfg-seccion-cabeza">
+            <div>
+              <h2 id="cfg-t-pestana">Pestaña del navegador</h2>
+              <p>Nombre e icono que se ven en la pestaña.</p>
+            </div>
+          </header>
+          <div class="cfg-card">
+          <fieldset>
+              <legend>Pestaña del navegador</legend>
+              <div class="empresa-logo-campo">
+                  <label for="titulo-pestana">Nombre</label>
+                  <input id="titulo-pestana" name="tituloPestana" class="form-control" type="text" maxlength="80" v-model="aparienciaForm.tituloPestana" aria-describedby="titulo-pestana-ayuda" />
+                  <p id="titulo-pestana-ayuda">Nombre que aparece junto al icono en la pestaña.</p>
+              </div>
+              <div class="empresa-logo-campo">
+                  <label for="icono-pestana">Icono</label>
+                  <input id="icono-pestana" name="iconoPestana" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/x-icon" @change="elegirIcono" />
+              </div>
+              <figure class="pestana-muestra">
+                  <img :src="vistaIconoPestana" alt="" width="16" height="16" />
+                  <figcaption>{{ nombrePestana }}</figcaption>
+              </figure>
+          </fieldset>
+          <button type="submit" class="btn btn-primary btn-sm" :disabled="guardandoPestana">
+              {{ guardandoPestana ? "Guardando..." : "Guardar pestaña" }}
+          </button>
+          <p v-if="mensajePestana" class="apariencia-mensaje">{{ mensajePestana }}</p>
+          </div>
+        </form>
+
+        <!-- Catálogos -->
+        <section v-show="seccionConfig === 'catalogos'" class="cfg-seccion" aria-labelledby="cfg-t-catalogos">
+          <header class="cfg-seccion-cabeza">
+            <div>
+              <h2 id="cfg-t-catalogos">Catálogos clínicos</h2>
+              <p>Códigos CIE-10, CUPS y CUMS usados en la historia clínica.</p>
+            </div>
+          </header>
+          <div class="cfg-card catalogos-panel">
+        <fieldset class="catalogos-caja catalogos-tipos">
+            <legend>Catálogo</legend>
+            <label><input type="radio" name="catalogo-tipo" value="cie10" v-model="catalogoTipo" /> CIE-10 <span>{{ catalogoTotales.cie10 }}</span></label>
+            <label><input type="radio" name="catalogo-tipo" value="cups" v-model="catalogoTipo" /> CUPS <span>{{ catalogoTotales.cups }}</span></label>
+            <label><input type="radio" name="catalogo-tipo" value="cums" v-model="catalogoTipo" /> CUMS <span>{{ catalogoTotales.cums }}</span></label>
+        </fieldset>
+        <div class="catalogos-cargas">
+            <form class="catalogos-caja catalogos-alta" @submit.prevent="agregarCodigo">
+                <fieldset>
+                    <legend>Agregar un código</legend>
+                    <div class="catalogos-linea">
+                        <div class="apariencia-campo">
+                            <label for="catalogo-codigo">Código</label>
+                            <input id="catalogo-codigo" name="codigo" type="text" maxlength="40" v-model="catalogoCodigo" required />
                         </div>
-
-                <div class="accordion-item">
-                    <h2 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#apariencia" aria-expanded="false" aria-controls="apariencia">
-                            Apariencia de la interfaz
-                        </button>
-                    </h2>
-                    <div id="apariencia" class="accordion-collapse collapse" data-bs-parent="#accordionExample">
-                        <form class="accordion-body apariencia-panel" @submit.prevent="guardarApariencia">
-                            <div class="apariencia-guardar-barra">
-                                <button type="submit" class="apariencia-guardar" :disabled="guardandoApariencia">
-                                    {{ guardandoApariencia ? "Guardando..." : "Guardar apariencia" }}
-                                </button>
-                            </div>
-                            <div class="apariencia-grupos">
-                                <fieldset>
-                                    <legend>Estilos</legend>
-                                    <p class="apariencia-ayuda">Cada estilo trae sus colores y su fondo. Se aplican al guardar.</p>
-                                    <div class="paletas">
-                                        <div v-for="paleta in paletas" :key="paleta.id" class="paleta">
-                                            <input :id="`paleta-${paleta.id}`" type="radio" name="paleta-base" :value="paleta.id" v-model="paletaElegida" @change="aplicarPaleta(paleta)" />
-                                            <label :for="`paleta-${paleta.id}`">
-                                                <span class="paleta-muestra" :style="{ background: muestraPaleta(paleta) }" aria-hidden="true"></span>
-                                                {{ paleta.nombre }}
-                                            </label>
-                                        </div>
-                                    </div>
-                                </fieldset>
-
-                                <fieldset>
-                                    <legend>Texto</legend>
-                                    <div class="apariencia-campos">
-                                        <div class="apariencia-campo">
-                                            <label for="fuente-ui">Fuente</label>
-                                            <select id="fuente-ui" class="form-select form-select-sm" v-model="aparienciaForm.fuente" :style="{ fontFamily: familiaFuente(aparienciaForm.fuente) }">
-                                                <option v-for="fuente in fuentes" :key="fuente.id" :value="fuente.id" :style="{ fontFamily: familiaFuente(fuente.id) }">{{ fuente.label }}</option>
-                                            </select>
-                                            <p class="fuente-muestra" :style="{ fontFamily: familiaFuente(aparienciaForm.fuente) }">{{ aparienciaForm.fuente }}</p>
-                                        </div>
-                                        <div class="apariencia-campo">
-                                            <label for="tamano-titulo">Tamaño de los títulos</label>
-                                            <input id="tamano-titulo" name="tamanoTitulo" class="form-control" type="number" min="16" max="48" step="1" inputmode="numeric" v-model.number="aparienciaForm.tamanoTitulo" />
-                                        </div>
-                                        <div class="apariencia-campo">
-                                            <label for="tamano-ui">Tamaño de los textos</label>
-                                            <input id="tamano-ui" name="tamano" class="form-control" type="number" min="12" max="32" step="1" inputmode="numeric" v-model.number="aparienciaForm.tamano" />
-                                        </div>
-                                        <div class="apariencia-campo">
-                                            <label for="segundos-imagen">Segundos de cada imagen</label>
-                                            <input id="segundos-imagen" name="segundosImagen" class="form-control" type="number" min="2" max="60" step="1" inputmode="numeric" v-model.number="aparienciaForm.segundosImagen" />
-                                            <p class="apariencia-ayuda">Cada foto permanece ese tiempo y luego se desvanece hacia la siguiente.</p>
-                                        </div>
-                                    </div>
-                                </fieldset>
-
-                                <fieldset>
-                                    <legend>Portada del inicio</legend>
-                                    <div class="apariencia-campos">
-                                        <div class="apariencia-campo">
-                                            <label for="logo-menu">Logo del menú</label>
-                                            <input id="logo-menu" class="form-control form-control-sm" type="file" accept="image/png,image/jpeg,image/webp" @change="elegirLogo($event, 'menu')" />
-                                            <img v-if="previewMenu" :src="previewMenu" alt="Vista previa del logo del menú" class="apariencia-logo" />
-                                        </div>
-                                        <div class="apariencia-campo apariencia-campo-ancho">
-                                            <label for="fondo-portada">Imágenes y videos</label>
-                                            <input id="fondo-portada" class="form-control form-control-sm" type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple @change="elegirPortadas" />
-                                            <p class="apariencia-ayuda">Se muestran al azar y cambian cada 10 segundos.</p>
-                                            <ul class="portadas-lista">
-                                                <li v-for="(url, indice) in portadasGuardadas" :key="url">
-                                                    <video v-if="esVideo(url)" :src="url" muted playsinline preload="metadata"></video>
-                                                    <img v-else :src="url" alt="" />
-                                                    <button type="button" @click="quitarPortadaGuardada(indice)">Quitar</button>
-                                                </li>
-                                                <li v-for="(item, indice) in portadasNuevas" :key="item.preview">
-                                                    <video v-if="item.video" :src="item.preview" muted playsinline preload="metadata"></video>
-                                                    <img v-else :src="item.preview" alt="" />
-                                                    <button type="button" @click="quitarPortadaNueva(indice)">Quitar</button>
-                                                </li>
-                                            </ul>
-                                        </div>
-                                    </div>
-                                </fieldset>
-
-                                <fieldset>
-                                    <legend>Ingreso</legend>
-                                    <div class="apariencia-campos">
-                                        <div class="apariencia-campo apariencia-campo-ancho">
-                                            <label for="logo-login">Logo de ingreso</label>
-                                            <input id="logo-login" class="form-control form-control-sm" type="file" accept="image/png,image/jpeg,image/webp" @change="elegirLogo($event, 'login')" />
-                                            <img v-if="previewLogin" :src="previewLogin" alt="Vista previa del logo de ingreso" class="apariencia-logo" />
-                                        </div>
-                                    </div>
-                                </fieldset>
-                            </div>
-
-                            <h3 class="apariencia-subtitulo">Vista previa de tablas</h3>
-                            <div class="table-shell" tabindex="0" role="region" aria-labelledby="preview-tabla">
-                                <table>
-                                    <caption id="preview-tabla">Ejemplo de tabla con el estilo de la interfaz</caption>
-                                    <thead>
-                                        <tr>
-                                            <th>Paciente</th>
-                                            <th>Documento</th>
-                                            <th>Estado</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr>
-                                            <th>Ana Ruiz</th>
-                                            <td>10203040</td>
-                                            <td>Activo</td>
-                                        </tr>
-                                        <tr>
-                                            <th>Luis Peña</th>
-                                            <td>50607080</td>
-                                            <td>En tratamiento</td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-
-                            <p v-if="mensajeApariencia" class="apariencia-mensaje">{{ mensajeApariencia }}</p>
-                        </form>
+                        <div class="apariencia-campo">
+                            <label for="catalogo-descripcion">Descripción</label>
+                            <input id="catalogo-descripcion" name="descripcion" type="text" maxlength="500" v-model="catalogoDescripcion" required />
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm" :disabled="guardandoCatalogo">Agregar</button>
                     </div>
-                </div>
-                <div class="accordion-item">
-                    <h2 class="accordion-header">
-                        <button id="pestana-titulo" class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#pestana" aria-expanded="false" aria-controls="pestana">
-                            Pestaña
-                        </button>
-                    </h2>
-                    <div id="pestana" class="accordion-collapse collapse" data-bs-parent="#accordionExample">
-                        <form class="accordion-body pestana-panel" aria-labelledby="pestana-titulo" @submit.prevent="guardarPestana">
-                            <fieldset>
-                                <legend>Pestaña del navegador</legend>
-                                <div class="empresa-logo-campo">
-                                    <label for="titulo-pestana">Nombre</label>
-                                    <input id="titulo-pestana" name="tituloPestana" class="form-control" type="text" maxlength="80" v-model="aparienciaForm.tituloPestana" aria-describedby="titulo-pestana-ayuda" />
-                                    <p id="titulo-pestana-ayuda">Nombre que aparece junto al icono en la pestaña.</p>
-                                </div>
-                                <div class="empresa-logo-campo">
-                                    <label for="icono-pestana">Icono</label>
-                                    <input id="icono-pestana" name="iconoPestana" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/x-icon" @change="elegirIcono" />
-                                </div>
-                                <figure class="pestana-muestra">
-                                    <img :src="vistaIconoPestana" alt="" width="16" height="16" />
-                                    <figcaption>{{ nombrePestana }}</figcaption>
-                                </figure>
-                            </fieldset>
-                            <button type="submit" class="btn btn-warning btn-sm" :disabled="guardandoPestana">
-                                {{ guardandoPestana ? "Guardando..." : "Guardar pestaña" }}
+                </fieldset>
+            </form>
+            <form class="catalogos-caja catalogos-plano" @submit.prevent="cargarPlano">
+                <fieldset>
+                    <legend>Cargar plano</legend>
+                    <p class="catalogos-ayuda">Código y descripción separados por punto y coma, coma, tabulación o barra.</p>
+                    <fieldset class="catalogos-tipos">
+                        <legend>Al cargar</legend>
+                        <label><input type="radio" name="catalogo-modo" value="sumar" v-model="catalogoModo" /> Sumar y actualizar</label>
+                        <label><input type="radio" name="catalogo-modo" value="reemplazar" v-model="catalogoModo" /> Reemplazar el catálogo</label>
+                    </fieldset>
+                    <div class="catalogos-linea">
+                        <div class="apariencia-campo">
+                            <label for="catalogo-archivo">Archivo</label>
+                            <input id="catalogo-archivo" name="plano" type="file" accept=".csv,.txt,text/plain,text/csv" @change="elegirPlano" />
+                        </div>
+                        <div class="catalogos-acciones">
+                            <button type="button" class="catalogos-plantilla" aria-label="Descargar plantilla" @click="descargarPlantilla">
+                                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                                    <path fill="currentColor" d="M12 3a1 1 0 0 1 1 1v8.59l2.3-2.3a1 1 0 0 1 1.4 1.42l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.42L11 12.59V4a1 1 0 0 1 1-1Zm-7 14a1 1 0 0 1 1 1v1h12v-1a1 1 0 1 1 2 0v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1Z" />
+                                </svg>
                             </button>
-                            <p v-if="mensajePestana" class="apariencia-mensaje">{{ mensajePestana }}</p>
-                        </form>
-                    </div>
-                </div>
-                <div class="accordion-item">
-                    <h2 class="accordion-header">
-                        <button id="catalogos-titulo" class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#catalogos" aria-expanded="false" aria-controls="catalogos">
-                            Catálogos clínicos
-                        </button>
-                    </h2>
-                    <div id="catalogos" class="accordion-collapse collapse" data-bs-parent="#accordionExample">
-                        <div class="accordion-body catalogos-panel" aria-labelledby="catalogos-titulo">
-                            <p class="apariencia-ayuda">CIE-10, CUPS y CUMS se usan en la historia clínica. El plano lleva código y descripción, separados por punto y coma, coma, tabulación o barra.</p>
-                            <fieldset class="catalogos-tipos">
-                                <legend>Catálogo</legend>
-                                <label><input type="radio" name="catalogo-tipo" value="cie10" v-model="catalogoTipo" /> CIE-10 <span>{{ catalogoTotales.cie10 }}</span></label>
-                                <label><input type="radio" name="catalogo-tipo" value="cups" v-model="catalogoTipo" /> CUPS <span>{{ catalogoTotales.cups }}</span></label>
-                                <label><input type="radio" name="catalogo-tipo" value="cums" v-model="catalogoTipo" /> CUMS <span>{{ catalogoTotales.cums }}</span></label>
-                            </fieldset>
-                            <form class="catalogos-alta" @submit.prevent="agregarCodigo">
-                                <div class="apariencia-campo">
-                                    <label for="catalogo-codigo">Código</label>
-                                    <input id="catalogo-codigo" name="codigo" type="text" maxlength="40" v-model="catalogoCodigo" required />
-                                </div>
-                                <div class="apariencia-campo">
-                                    <label for="catalogo-descripcion">Descripción</label>
-                                    <input id="catalogo-descripcion" name="descripcion" type="text" maxlength="500" v-model="catalogoDescripcion" required />
-                                </div>
-                                <button type="submit" class="btn btn-warning btn-sm" :disabled="guardandoCatalogo">Agregar código</button>
-                            </form>
-                            <form class="catalogos-plano" @submit.prevent="cargarPlano">
-                                <fieldset class="catalogos-tipos">
-                                    <legend>Al cargar el plano</legend>
-                                    <label><input type="radio" name="catalogo-modo" value="sumar" v-model="catalogoModo" /> Sumar y actualizar códigos</label>
-                                    <label><input type="radio" name="catalogo-modo" value="reemplazar" v-model="catalogoModo" /> Reemplazar el catálogo</label>
-                                </fieldset>
-                                <div class="apariencia-campo">
-                                    <label for="catalogo-archivo">Archivo plano</label>
-                                    <input id="catalogo-archivo" name="plano" type="file" accept=".csv,.txt,text/plain,text/csv" @change="elegirPlano" />
-                                </div>
-                                <button type="button" class="btn btn-outline-secondary btn-sm" @click="descargarPlantilla">Descargar plantilla</button>
-                                <button type="submit" class="btn btn-primary btn-sm" :disabled="guardandoCatalogo">
-                                    {{ guardandoCatalogo ? "Cargando..." : "Cargar plano" }}
-                                </button>
-                            </form>
-                            <form class="catalogos-ver" @submit.prevent="verCatalogo(1)">
-                                <div class="apariencia-campo">
-                                    <label for="catalogo-buscar">Buscar código o descripción</label>
-                                    <input id="catalogo-buscar" name="q" type="search" maxlength="80" v-model="catalogoBusqueda" />
-                                </div>
-                                <button type="submit" class="btn btn-outline-secondary btn-sm" :disabled="guardandoCatalogo">Ver códigos</button>
-                            </form>
-                            <div class="table-shell" tabindex="0" role="region" aria-labelledby="catalogos-tabla-titulo">
-                                <table class="catalogos-tabla">
-                                    <caption id="catalogos-tabla-titulo">Códigos existentes</caption>
-                                    <thead>
-                                        <tr>
-                                            <th>Código</th>
-                                            <th>Descripción</th>
-                                            <th>Opciones</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr v-if="!catalogoLista.length">
-                                            <td colspan="3">{{ catalogoFallo ? "No se pudo mostrar el listado." : catalogoBusqueda.trim() ? "Ningún código coincide." : "Este catálogo no tiene códigos." }}</td>
-                                        </tr>
-                                        <tr v-for="(item, indice) in catalogoLista" :key="`${item.codigo}-${indice}`">
-                                            <th v-if="catalogoEditando !== item.codigo">{{ item.codigo }}</th>
-                                            <td v-else>
-                                                <label class="visually-hidden" :for="`editar-codigo-${indice}`">Código</label>
-                                                <input :id="`editar-codigo-${indice}`" type="text" maxlength="40" v-model="catalogoEditCodigo" />
-                                            </td>
-                                            <td v-if="catalogoEditando !== item.codigo">{{ item.descripcion }}</td>
-                                            <td v-else>
-                                                <label class="visually-hidden" :for="`editar-desc-${indice}`">Descripción</label>
-                                                <input :id="`editar-desc-${indice}`" type="text" maxlength="500" v-model="catalogoEditDescripcion" />
-                                            </td>
-                                            <td>
-                                                <template v-if="catalogoEditando === item.codigo">
-                                                    <button type="button" class="btn btn-warning btn-sm" :disabled="guardandoCatalogo" @click="guardarEdicion">Guardar</button>
-                                                    <button type="button" class="btn btn-outline-secondary btn-sm" @click="cancelarEdicion">Cancelar</button>
-                                                </template>
-                                                <template v-else>
-                                                    <button type="button" class="btn btn-outline-secondary btn-sm" @click="empezarEdicion(item)">Editar</button>
-                                                    <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="guardandoCatalogo" @click="quitarCodigo(item.codigo)">
-                                                        {{ catalogoQuitar === item.codigo ? "Confirmar quitar" : "Quitar" }}
-                                                    </button>
-                                                </template>
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <div class="catalogos-paginas">
-                                <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="catalogoPagina <= 1 || guardandoCatalogo" @click="verCatalogo(catalogoPagina - 1)">Anterior</button>
-                                <p>{{ catalogoRango }}</p>
-                                <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="catalogoPagina >= catalogoPaginas || guardandoCatalogo" @click="verCatalogo(catalogoPagina + 1)">Siguiente</button>
-                            </div>
-                            <p v-if="mensajeCatalogo" class="apariencia-mensaje" role="status">{{ mensajeCatalogo }}</p>
+                            <button type="submit" class="btn btn-primary btn-sm" :disabled="guardandoCatalogo">
+                                {{ guardandoCatalogo ? "Cargando..." : "Cargar" }}
+                            </button>
                         </div>
                     </div>
-                </div>
-                <div class="accordion-item">
-                    <h2 class="accordion-header">
-                        <button id="disclaimer-titulo" class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#disclaimer" aria-expanded="false" aria-controls="disclaimer">
-                            Disclaimer
-                        </button>
-                    </h2>
-                    <div id="disclaimer" class="accordion-collapse collapse" data-bs-parent="#accordionExample">
-                        <form class="accordion-body disclaimer-panel" aria-labelledby="disclaimer-titulo" @submit.prevent="guardarDisclaimer">
-                            <fieldset>
-                                <legend>Texto al entregar la historia clínica</legend>
-                                <p id="disclaimer-ayuda" class="apariencia-ayuda">Se imprime al final de la historia clínica, junto a la firma del profesional.</p>
-                                <div class="apariencia-campo">
-                                    <label for="disclaimer-encabezado">Encabezado</label>
-                                    <input id="disclaimer-encabezado" name="titulo" class="form-control" type="text" maxlength="160" v-model="disclaimerForm.titulo" aria-describedby="disclaimer-ayuda" />
-                                </div>
-                                <div class="apariencia-campo">
-                                    <label for="disclaimer-que-es">Qué es</label>
-                                    <textarea id="disclaimer-que-es" name="queEs" class="form-control" maxlength="1500" v-model="disclaimerForm.queEs"></textarea>
-                                </div>
-                                <div class="apariencia-campo">
-                                    <label for="disclaimer-importancia">Por qué importa</label>
-                                    <textarea id="disclaimer-importancia" name="importancia" class="form-control" maxlength="1500" v-model="disclaimerForm.importancia"></textarea>
-                                </div>
-                                <div class="apariencia-campo">
-                                    <label for="disclaimer-uso">Uso al recibirla</label>
-                                    <textarea id="disclaimer-uso" name="uso" class="form-control" maxlength="1500" v-model="disclaimerForm.uso"></textarea>
-                                </div>
-                            </fieldset>
-                            <button type="submit" class="btn btn-warning btn-sm" :disabled="guardandoDisclaimer">
-                                {{ guardandoDisclaimer ? "Guardando..." : "Guardar disclaimer" }}
-                            </button>
-                            <p v-if="mensajeDisclaimer" class="apariencia-mensaje">{{ mensajeDisclaimer }}</p>
-                        </form>
-                    </div>
-                </div>
-
+                </fieldset>
+            </form>
         </div>
+        <fieldset class="catalogos-caja">
+            <legend>Códigos existentes</legend>
+            <form class="catalogos-ver" @submit.prevent="verCatalogo(1)">
+                <div class="apariencia-campo">
+                    <label for="catalogo-buscar">Buscar código o descripción</label>
+                    <input id="catalogo-buscar" name="q" type="search" maxlength="80" v-model="catalogoBusqueda" />
+                </div>
+                <button type="submit" class="btn btn-outline-secondary btn-sm" :disabled="guardandoCatalogo">Ver</button>
+            </form>
+        <div class="table-shell" tabindex="0" role="region" aria-labelledby="catalogos-tabla-titulo">
+            <table class="catalogos-tabla" style="--tabla-c1: 'Código'; --tabla-c2: 'Descripción'; --tabla-c3: 'Opciones'">
+                <caption id="catalogos-tabla-titulo" class="visually-hidden">Códigos existentes</caption>
+                <thead>
+                    <tr>
+                        <th>Código</th>
+                        <th>Descripción</th>
+                        <th>Opciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-if="!catalogoLista.length">
+                        <td colspan="3">{{ catalogoFallo ? "No se pudo mostrar el listado." : catalogoBusqueda.trim() ? "Ningún código coincide." : "Este catálogo no tiene códigos." }}</td>
+                    </tr>
+                    <tr v-for="(item, indice) in catalogoLista" :key="`${item.codigo}-${indice}`">
+                        <th v-if="catalogoEditando !== item.codigo">{{ item.codigo }}</th>
+                        <td v-else>
+                            <label class="visually-hidden" :for="`editar-codigo-${indice}`">Código</label>
+                            <input :id="`editar-codigo-${indice}`" type="text" maxlength="40" v-model="catalogoEditCodigo" />
+                        </td>
+                        <td v-if="catalogoEditando !== item.codigo">{{ item.descripcion }}</td>
+                        <td v-else>
+                            <label class="visually-hidden" :for="`editar-desc-${indice}`">Descripción</label>
+                            <input :id="`editar-desc-${indice}`" type="text" maxlength="500" v-model="catalogoEditDescripcion" />
+                        </td>
+                        <td>
+                            <template v-if="catalogoEditando === item.codigo">
+                                <button type="button" class="btn btn-primary btn-sm" :disabled="guardandoCatalogo" @click="guardarEdicion">Guardar</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" @click="cancelarEdicion">Cancelar</button>
+                            </template>
+                            <template v-else>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" @click="empezarEdicion(item)">Editar</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="guardandoCatalogo" @click="quitarCodigo(item.codigo)">
+                                    {{ catalogoQuitar === item.codigo ? "Confirmar quitar" : "Quitar" }}
+                                </button>
+                            </template>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="catalogos-paginas">
+            <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="catalogoPagina <= 1 || guardandoCatalogo" @click="verCatalogo(catalogoPagina - 1)">Anterior</button>
+            <p>{{ catalogoRango }}</p>
+            <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="catalogoPagina >= catalogoPaginas || guardandoCatalogo" @click="verCatalogo(catalogoPagina + 1)">Siguiente</button>
+        </div>
+        </fieldset>
+        <p v-if="mensajeCatalogo" class="apariencia-mensaje" role="status">{{ mensajeCatalogo }}</p>
+          </div>
+        </section>
+
+        <!-- Historia clínica -->
+        <section v-show="seccionConfig === 'hc'" class="cfg-seccion" aria-labelledby="cfg-t-hc">
+          <header class="cfg-seccion-cabeza">
+            <div>
+              <h2 id="cfg-t-hc">Historia clínica</h2>
+              <p>Tipos de historia y sus secciones.</p>
+            </div>
+          </header>
+          <div class="cfg-card">
+            <HcConfig />
+          </div>
+        </section>
+
+        <!-- Disclaimer -->
+        <form v-show="seccionConfig === 'disclaimer'" class="cfg-seccion disclaimer-panel" aria-labelledby="cfg-t-disclaimer" @submit.prevent="guardarDisclaimer">
+          <header class="cfg-seccion-cabeza">
+            <div>
+              <h2 id="cfg-t-disclaimer">Aviso legal (disclaimer)</h2>
+              <p>Texto que acompaña la historia clínica entregada.</p>
+            </div>
+          </header>
+          <div class="cfg-card">
+          <div class="apariencia-campo">
+              <label for="disclaimer-texto">Texto al entregar la historia clínica</label>
+              <textarea id="disclaimer-texto" name="texto" class="form-control" maxlength="4000" v-model="disclaimerForm" aria-describedby="disclaimer-ayuda"></textarea>
+              <p id="disclaimer-ayuda" class="apariencia-ayuda">Se imprime al final de la historia clínica, junto a la firma del profesional.</p>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm" :disabled="guardandoDisclaimer">
+              {{ guardandoDisclaimer ? "Guardando..." : "Guardar disclaimer" }}
+          </button>
+          <p v-if="mensajeDisclaimer" class="apariencia-mensaje">{{ mensajeDisclaimer }}</p>
+          </div>
+        </form>
+      </main>
     </div>
-</div>
+  </div>
 </template>
 
 <style>
 .catalogos-panel {
+  container: catalogos / inline-size;
   display: grid;
-  gap: 0.7rem;
+  gap: 0.4rem;
+  padding: 0.4rem 0.5rem 0.5rem;
+}
+
+.catalogos-cargas {
+  display: grid;
+  gap: 0.4rem;
+  align-items: start;
+}
+
+.catalogos-caja {
+  display: grid;
+  gap: 0.28rem;
+  margin: 0;
+  min-inline-size: 0;
+  padding: 0.28rem 0.4rem 0.35rem;
+  border: 1px solid color-mix(in srgb, var(--color-primario) 22%, white);
+  border-radius: 0.4rem;
+  background: color-mix(in srgb, var(--color-primario) 5%, white);
+}
+
+.catalogos-caja > fieldset {
+  display: grid;
+  gap: 0.28rem;
+  margin: 0;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+}
+
+.catalogos-caja legend,
+.catalogos-tipos legend {
+  float: none;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-titulo);
 }
 
 .catalogos-tipos {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem 0.9rem;
+  align-items: center;
+  gap: 0.2rem 0.7rem;
   margin: 0;
-  border: 0;
   padding: 0;
+}
+
+fieldset.catalogos-caja.catalogos-tipos {
+  border: 1px solid color-mix(in srgb, var(--color-primario) 22%, white);
+}
+
+.catalogos-caja .catalogos-tipos {
+  border: 0;
 }
 
 .catalogos-tipos legend {
   flex-basis: 100%;
-  font-size: 0.75rem;
-  font-weight: 700;
+}
+
+.catalogos-linea,
+.catalogos-ver {
+  display: grid;
+  gap: 0.28rem;
+  align-items: end;
+}
+
+.catalogos-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+  align-items: end;
+}
+
+.catalogos-plantilla {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.85rem;
+  block-size: 1.85rem;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--color-primario) 45%, white);
+  border-radius: 0.3rem;
+  background: #fff;
+  color: var(--color-primario);
+}
+
+.catalogos-plantilla:focus-visible {
+  outline: 2px solid var(--color-primario);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .catalogos-plantilla {
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+  }
+}
+
+.catalogos-panel .apariencia-mensaje,
+.catalogos-ayuda {
+  margin: 0;
+}
+
+.catalogos-ayuda {
+  font-size: 0.72rem;
+}
+
+@container catalogos (inline-size >= 46rem) {
+  .catalogos-cargas {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+}
+
+@container catalogos (inline-size >= 36rem) {
+  .catalogos-ver {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+.catalogos-alta {
+  container: catalogo-alta / inline-size;
+}
+
+.catalogos-plano {
+  container: catalogo-plano / inline-size;
+}
+
+@container catalogo-alta (inline-size >= 28rem) {
+  .catalogos-linea {
+    grid-template-columns: minmax(5.5rem, 7.5rem) minmax(0, 1fr) auto;
+  }
+}
+
+@container catalogo-plano (inline-size >= 24rem) {
+  .catalogos-linea {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
 }
 
 .catalogos-tipos label {
@@ -1486,13 +1543,6 @@ export default {
   margin: 0;
 }
 
-.catalogos-alta,
-.catalogos-plano,
-.catalogos-ver {
-  display: grid;
-  gap: 0.45rem;
-}
-
 .catalogos-ver input,
 table.catalogos-tabla:has(thead) :is(th, td) input {
   font: inherit;
@@ -1505,7 +1555,13 @@ table.catalogos-tabla:has(thead) :is(th, td) input {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.28rem;
+}
+
+@media (pointer: coarse) {
+  .catalogos-panel :is(button, input, .catalogos-tipos label) {
+    min-block-size: 2.75rem;
+  }
 }
 
 .catalogos-paginas p {
@@ -1524,8 +1580,8 @@ table.catalogos-tabla:has(thead) :is(th, td) input {
   min-block-size: 1.85rem;
 }
 
-.accordion-body.apariencia-panel {
-  padding: 0.55rem 0.7rem 0.7rem;
+.cfg .apariencia-panel {
+  padding: 0;
 }
 
 .disclaimer-panel fieldset {
@@ -1739,7 +1795,7 @@ table.catalogos-tabla:has(thead) :is(th, td) input {
   margin: 0.35rem 0 0;
 }
 
-@media (max-width: 720px) {
+@container pagina (inline-size < 45rem) {
   .apariencia-textos {
     grid-template-columns: 1fr;
   }
@@ -1820,6 +1876,13 @@ table.catalogos-tabla:has(thead) :is(th, td) input {
   background: #fff;
 }
 
+/* En Configuración el logo nunca supera el ancho de su tarjeta (relleno incluido). */
+.cfg .empresa-logo {
+  box-sizing: border-box;
+  inline-size: calc(var(--tamano-logo, 112px) + 2 * var(--relleno-logo, 0px));
+  max-inline-size: 100%;
+}
+
 .apariencia-logo {
   display: block;
   margin-top: 0.3rem;
@@ -1863,5 +1926,477 @@ table.catalogos-tabla:has(thead) :is(th, td) input {
 
 .btn-marca:hover:not(:disabled) {
   background: color-mix(in srgb, var(--color-primario) 82%, black);
+}
+
+/* ------------------------------------------------------------------
+   Configuración: diseño de panel profesional (navegación + tarjetas).
+   Colores derivados de la paleta del tema; tamaños en rem, así siguen
+   el configurador de Apariencia.
+   ------------------------------------------------------------------ */
+.cfg {
+  --cfg-borde: color-mix(in srgb, var(--color-texto) 11%, white);
+  --cfg-suave: color-mix(in srgb, var(--color-texto) 62%, white);
+  --cfg-tinte: color-mix(in srgb, var(--color-primario) 8%, white);
+  container: cfg / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.1rem;
+  max-inline-size: 82rem;
+  margin-inline: auto;
+}
+
+.cfg :is(h1, h2, h3, p) {
+  margin: 0;
+}
+
+.cfg-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 1rem;
+  padding-block-end: 0.9rem;
+  border-block-end: 1px solid var(--cfg-borde);
+}
+
+.cfg-cabecera p,
+.cfg-seccion-cabeza p {
+  margin-block-start: 0.2rem;
+  color: var(--cfg-suave);
+  font-size: 0.9rem;
+}
+
+.cfg-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.1rem;
+  align-items: start;
+}
+
+/* Navegación de secciones */
+.cfg-nav {
+  min-inline-size: 0;
+}
+
+.cfg-nav ul {
+  display: flex;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.35rem;
+  list-style: none;
+  overflow-x: auto;
+  background: #fff;
+  border: 1px solid var(--cfg-borde);
+  border-radius: 0.8rem;
+  scrollbar-width: thin;
+}
+
+.cfg-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  inline-size: 100%;
+  padding: 0.5rem 0.65rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: var(--color-texto);
+  font: inherit;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.cfg-nav-item .bi {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: 0.5rem;
+  background: var(--cfg-tinte);
+  color: var(--color-primario);
+  font-size: 1rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.cfg-nav-texto {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.cfg-nav-titulo {
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.cfg-nav-desc {
+  display: none;
+  color: var(--cfg-suave);
+  font-size: 0.76rem;
+  line-height: 1.3;
+  white-space: normal;
+}
+
+.cfg-nav-item:hover {
+  background: color-mix(in srgb, var(--color-primario) 6%, white);
+}
+
+.cfg-nav-item:focus-visible {
+  outline: 2px solid var(--color-primario);
+  outline-offset: 1px;
+}
+
+.cfg-nav-item[aria-current="page"] {
+  background: color-mix(in srgb, var(--color-primario) 11%, white);
+}
+
+.cfg-nav-item[aria-current="page"] .cfg-nav-titulo {
+  color: color-mix(in srgb, var(--color-primario) 75%, var(--color-texto));
+}
+
+.cfg-nav-item[aria-current="page"] .bi {
+  background: var(--color-primario);
+  color: #fff;
+}
+
+@container cfg (inline-size >= 52rem) {
+  .cfg-layout {
+    grid-template-columns: 16.5rem minmax(0, 1fr);
+  }
+
+  .cfg-nav {
+    position: sticky;
+    inset-block-start: 1rem;
+  }
+
+  .cfg-nav ul {
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  .cfg-nav-item {
+    white-space: normal;
+  }
+
+  .cfg-nav-desc {
+    display: block;
+  }
+}
+
+/* Panel y secciones */
+.cfg-panel {
+  min-inline-size: 0;
+}
+
+.cfg-seccion {
+  display: grid;
+  gap: 0.9rem;
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.cfg-seccion-cabeza {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+
+.cfg-seccion-fija {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 4;
+  padding-block: 0.6rem;
+  background: var(--color-superficie);
+  border-block-end: 1px solid var(--cfg-borde);
+}
+
+.cfg-seccion-cabeza .btn .bi {
+  margin-inline-end: 0.25rem;
+}
+
+.cfg-card,
+.cfg .apariencia-grupos fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 1rem 1.1rem;
+  background: #fff;
+  border: 1px solid var(--cfg-borde);
+  border-radius: 0.8rem;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+}
+
+.cfg .apariencia-grupos {
+  gap: 0.9rem;
+}
+
+/* La leyenda va dentro de la tarjeta (no montada sobre el borde). */
+.cfg .apariencia-grupos legend,
+.cfg .cfg-card legend {
+  float: left;
+  inline-size: 100%;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  color: var(--color-texto);
+  font-size: 0.98rem;
+  font-weight: 700;
+}
+
+.cfg .cfg-card fieldset:not(.cfg-sub, .catalogos-caja, .catalogos-tipos) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Formularios */
+.cfg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 0.85rem 1rem;
+}
+
+.cfg-ancho {
+  grid-column: 1 / -1;
+}
+
+.cfg-campo,
+.cfg .apariencia-campo,
+.cfg .empresa-logo-campo {
+  display: grid;
+  align-content: start;
+  gap: 0.3rem;
+  min-inline-size: 0;
+}
+
+.cfg :is(.cfg-campo, .apariencia-campo, .empresa-logo-campo) label {
+  margin: 0;
+  color: color-mix(in srgb, var(--color-texto) 85%, white);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.cfg :is(.cfg-campo, .apariencia-campo, .empresa-logo-campo) :is(.form-control, .form-select) {
+  min-block-size: 2.15rem;
+  padding-block: 0.3rem;
+  font-size: 0.92rem;
+  border-color: color-mix(in srgb, var(--color-texto) 18%, white);
+  border-radius: 0.5rem;
+}
+
+.cfg :is(.form-control, .form-select):focus {
+  border-color: var(--color-primario);
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--color-primario) 18%, transparent);
+}
+
+.cfg textarea.form-control {
+  field-sizing: content;
+  min-block-size: 5rem;
+  max-block-size: 16rem;
+}
+
+.cfg :is(.cfg-ayuda, .apariencia-ayuda, .empresa-logo-campo p) {
+  margin: 0;
+  color: var(--cfg-suave);
+  font-size: 0.76rem;
+}
+
+.cfg-sub {
+  margin: 0.4rem 0 0;
+  padding: 0.9rem 0 0;
+  border: 0;
+  border-block-start: 1px solid var(--cfg-borde);
+}
+
+.cfg-logo-fila {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+
+@container cfg (inline-size >= 44rem) {
+  .cfg-logo-fila {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .cfg-empresa {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+}
+
+.cfg-logo-vista {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.7rem;
+  border: 1px dashed var(--cfg-borde);
+  border-radius: 0.6rem;
+  color: var(--cfg-suave);
+  font-size: 0.75rem;
+}
+
+.cfg-acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-block-start: 1rem;
+  padding-block-start: 0.9rem;
+  border-block-start: 1px solid var(--cfg-borde);
+}
+
+/* Datos en modo lectura */
+.cfg-empresa {
+  display: grid;
+  gap: 1.2rem;
+  align-items: start;
+}
+
+.cfg-datos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: 1rem 1.4rem;
+  margin: 0;
+}
+
+.cfg-datos div {
+  min-inline-size: 0;
+}
+
+.cfg-datos dt {
+  margin-block-end: 0.2rem;
+  color: var(--cfg-suave);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cfg-datos dd {
+  margin: 0;
+  font-size: 0.93rem;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.cfg-datos-texto {
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+}
+
+.cfg-datos-texto dd {
+  color: color-mix(in srgb, var(--color-texto) 88%, white);
+  line-height: 1.5;
+}
+
+/* Botones y mensajes coherentes en toda la página */
+.cfg .btn {
+  border-radius: 0.5rem;
+  font-weight: 600;
+}
+
+.cfg .btn-primary {
+  --bs-btn-bg: var(--color-primario);
+  --bs-btn-border-color: var(--color-primario);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--color-primario) 84%, black);
+  --bs-btn-hover-border-color: color-mix(in srgb, var(--color-primario) 84%, black);
+  --bs-btn-active-bg: color-mix(in srgb, var(--color-primario) 76%, black);
+  --bs-btn-disabled-bg: var(--color-primario);
+  --bs-btn-disabled-border-color: var(--color-primario);
+}
+
+.cfg .apariencia-mensaje {
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--color-primario) 9%, white);
+  color: color-mix(in srgb, var(--color-primario) 70%, var(--color-texto));
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.cfg .apariencia-subtitulo {
+  margin: 0.4rem 0 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cfg-nav-item,
+  .cfg-nav-item .bi {
+    transition: none;
+  }
+}
+
+/* Pantallas angostas (celular): igual criterio que el resto del sitio. */
+.cfg :is(.apariencia-grupos, .cfg-card) legend + * {
+  clear: both;
+}
+
+.cfg .apariencia-campo:has(> input[type="file"]) {
+  grid-column: 1 / -1;
+}
+
+.cfg input[type="file"] {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.cfg-nav ul {
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 0.35rem;
+}
+
+.cfg-nav li {
+  flex: none;
+  scroll-snap-align: start;
+}
+
+@container cfg (inline-size >= 52rem) {
+  .cfg-nav li {
+    flex: initial;
+  }
+}
+
+@container cfg (inline-size < 36rem) {
+  .cfg {
+    gap: 0.8rem;
+  }
+
+  .cfg-card,
+  .cfg .apariencia-grupos fieldset {
+    padding: 0.85rem 0.8rem;
+    border-radius: 0.65rem;
+  }
+
+  .cfg-seccion-cabeza > .btn,
+  .cfg-acciones .btn,
+  .cfg .pestana-panel .btn,
+  .cfg .disclaimer-panel .btn {
+    inline-size: 100%;
+  }
+
+  .cfg-acciones {
+    flex-direction: column;
+  }
+
+  .cfg-datos {
+    gap: 0.8rem;
+  }
+
+  .cfg-empresa .empresa-logo {
+    justify-self: center;
+  }
+
+  .cfg .catalogos-paginas {
+    justify-content: space-between;
+  }
+}
+
+@media (pointer: coarse) {
+  .cfg-nav-item,
+  .cfg .btn,
+  .cfg :is(.cfg-campo, .apariencia-campo, .empresa-logo-campo) :is(.form-control, .form-select) {
+    min-block-size: 2.75rem;
+  }
 }
 </style>

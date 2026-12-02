@@ -426,7 +426,7 @@ export default {
     ...mapState({
       vitrinaservicios: (state) =>
         state.vitrina.entry.filter(
-          (v) => v.tipo === "terapia" || v.tipo === "consulta"
+          (v) => v.tipo === "fisioterapia" || v.tipo === "consulta"
         ),
     }),
 
@@ -532,7 +532,7 @@ export default {
         >
           <div class="row mt-3 mb-3">
             <div class="col-6">
-              <h6><strong>Consultas y terapias</strong></h6>
+              <h6><strong>Consultas y fisioterapia</strong></h6>
             </div>
             <div class="col-6">
               <button
@@ -686,7 +686,7 @@ export default {
                             v-model="s_tipo"
                           >
                             <option selected value="">Categoría</option>
-                            <option value="terapia">Terapia</option>
+                            <option value="fisioterapia">Fisioterapia</option>
                             <option value="consulta">Consulta</option>
                           </select>
                         </div>

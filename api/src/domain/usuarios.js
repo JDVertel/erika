@@ -22,7 +22,7 @@ function mapUsuario(row) {
     tarjeta_profesional: row.tarjeta_profesional || "",
     doc: row.doc || "",
     foto: row.foto || "",
-    debeCambiarClave: Boolean(row.debe_cambiar_clave),
+    debeCambiarClave: Number(row.debe_cambiar_clave) === 1,
     modulosPermitidos: parseJson(row.modulos_permitidos, []),
     createdAt: row.created_at,
     updatedAt: row.updated_at,

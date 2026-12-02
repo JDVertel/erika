@@ -2,9 +2,10 @@ const express = require("express");
 const bcrypt = require("bcryptjs");
 const pool = require("../db/pool");
 const { requireAdmin } = require("../middleware/auth");
-const { asyncHandler, httpError, newId, requireFields } = require("../lib/http");
+const { asyncHandler, httpError, newId, requireFields, parseJson } = require("../lib/http");
 const { mapUsuario, buildDoc, sanitizeFoto, temporaryPassword, ensureUsuarioColumns } = require("../domain/usuarios");
 const { upsertProfesional, removeProfesional } = require("../domain/profesionales");
+const hcTipos = require("./hcTipos");
 
 const router = express.Router();
 const ROLES = new Set(["admin", "profesional", "usuario"]);
@@ -18,6 +19,39 @@ function normalizeModulos(value, rol) {
     return [...new Set([...modulos, "users_admin"])];
   }
   return [...new Set(modulos)];
+}
+
+function listaTipos(valor) {
+  const tipos = parseJson(valor, []);
+  return Array.isArray(tipos) ? tipos.map(String) : [];
+}
+
+async function tiposPorProfesional(ids) {
+  await hcTipos.ensureHcTipos();
+  const unicos = [...new Set(ids.map(String).filter(Boolean))];
+  if (!unicos.length) {
+    return new Map();
+  }
+  const [rows] = await pool.query(
+    `SELECT id, tipos_hc FROM profesionales WHERE id IN (${unicos.map(() => "?").join(", ")})`,
+    unicos
+  );
+  return new Map(rows.map((row) => [String(row.id), listaTipos(row.tipos_hc)]));
+}
+
+function conTipos(user, mapa) {
+  return {
+    ...user,
+    tiposHc: user.rol === "profesional" ? mapa.get(String(user.id)) || [] : [],
+  };
+}
+
+async function guardarTiposHc(executor, id, tipos) {
+  await hcTipos.ensureHcTipos();
+  const [existentes] = await executor.query("SELECT id FROM hc_tipos");
+  const validos = new Set(existentes.map((tipo) => String(tipo.id)));
+  const elegidos = [...new Set((Array.isArray(tipos) ? tipos : []).map(String))].filter((tipo) => validos.has(tipo));
+  await executor.query("UPDATE profesionales SET tipos_hc = ? WHERE id = ?", [JSON.stringify(elegidos), id]);
 }
 
 router.use(requireAdmin);
@@ -44,7 +78,9 @@ router.get(
     }
     const sql = `SELECT * FROM usuarios ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY nombre, apellido`;
     const [rows] = await pool.query(sql, params);
-    res.json(rows.map(mapUsuario));
+    const users = rows.map(mapUsuario);
+    const mapa = await tiposPorProfesional(users.filter((user) => user.rol === "profesional").map((user) => user.id));
+    res.json(users.map((user) => conTipos(user, mapa)));
   })
 );
 
@@ -55,7 +91,9 @@ router.get(
     if (!rows[0]) {
       throw httpError(404, "Usuario no encontrado");
     }
-    res.json(mapUsuario(rows[0]));
+    const user = mapUsuario(rows[0]);
+    const mapa = await tiposPorProfesional(user.rol === "profesional" ? [user.id] : []);
+    res.json(conTipos(user, mapa));
   })
 );
 
@@ -117,6 +155,9 @@ router.post(
       );
       if (rol === "profesional") {
         await upsertProfesional(connection, record);
+        if (Array.isArray(body.tiposHc)) {
+          await guardarTiposHc(connection, id, body.tiposHc);
+        }
       }
       await connection.commit();
     } catch (error) {
@@ -128,7 +169,8 @@ router.post(
 
     const [rows] = await pool.query("SELECT * FROM usuarios WHERE id = ?", [id]);
     const user = mapUsuario(rows[0]);
-    res.status(201).json({ ...user, name: user.id, temporaryPassword: password });
+    const mapa = await tiposPorProfesional(user.rol === "profesional" ? [user.id] : []);
+    res.status(201).json({ ...conTipos(user, mapa), name: user.id, temporaryPassword: password });
   })
 );
 
@@ -220,6 +262,9 @@ router.put(
       );
       if (next.rol === "profesional") {
         await upsertProfesional(connection, next);
+        if (Array.isArray(body.tiposHc)) {
+          await guardarTiposHc(connection, current.id, body.tiposHc);
+        }
       } else {
         await removeProfesional(connection, current.id);
       }
@@ -232,7 +277,9 @@ router.put(
     }
 
     const [rows] = await pool.query("SELECT * FROM usuarios WHERE id = ?", [current.id]);
-    res.json(mapUsuario(rows[0]));
+    const user = mapUsuario(rows[0]);
+    const mapa = await tiposPorProfesional(user.rol === "profesional" ? [user.id] : []);
+    res.json(conTipos(user, mapa));
   })
 );
 

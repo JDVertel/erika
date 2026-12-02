@@ -884,13 +884,7 @@ export default {
                 <article class="hc-entrega" lang="es">
                     <div class="hc-entrega-fila">
                         <div class="hc-entrega-texto">
-                            <h2>{{ disclaimer.titulo }}</h2>
-                            <h3>Qué es</h3>
-                            <p>{{ disclaimer.queEs }}</p>
-                            <h3>Por qué importa</h3>
-                            <p>{{ disclaimer.importancia }}</p>
-                            <h3>Uso al recibirla</h3>
-                            <p>{{ disclaimer.uso }}</p>
+                            <p class="hc-entrega-cuerpo">{{ disclaimer }}</p>
                         </div>
                         <aside class="hc-entrega-firma" aria-label="Firma del profesional">
                             <p class="hc-entrega-etiqueta">Firma del profesional</p>
@@ -1703,6 +1697,10 @@ export default {
 .hc-entrega-texto {
     min-inline-size: 0;
     max-inline-size: 65ch;
+}
+
+.hc-entrega-cuerpo {
+    white-space: pre-wrap;
 }
 
 .hc-entrega h2 {

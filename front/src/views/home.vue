@@ -651,7 +651,7 @@ export default {
             immediate: true,
             handler(lista) {
                 const base = Array.isArray(lista) ? lista : [];
-                this.servicios = mezclar(base.filter((item) => (item.tipo === "terapia" || item.tipo === "consulta") && publicado(item)));
+                this.servicios = mezclar(base.filter((item) => (item.tipo === "fisioterapia" || item.tipo === "consulta") && publicado(item)));
                 this.clases = mezclar(base.filter((item) => item.tipo === "clase" && publicado(item)));
                 this.tienda = mezclar(base.filter((item) => item.tipo === "producto" && publicado(item) && Number(item.cant) > 0));
                 this.prepararRotacion();
